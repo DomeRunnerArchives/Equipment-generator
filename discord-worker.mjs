@@ -17,7 +17,7 @@ export default {async fetch(request,env){
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   const webhook=webhookURL(env.DISCORD_WEBHOOK_URL);
   const configured=Boolean(webhook&&typeof env.CAMPAIGN_ACCESS_CODE==="string"&&env.CAMPAIGN_ACCESS_CODE.length>=12);
-  if(request.method==="GET"&&(url.pathname==="/"||url.pathname==="/health"))return json({service:"Sundered Steps loot",version:"5",ready:configured,pools:{5:pools[5].length,6:pools[6].length}});
+  if(request.method==="GET"&&(url.pathname==="/"||url.pathname==="/health"))return json({service:"Sundered Steps loot",version:"5.1",ready:configured,pools:{5:pools[5].length,6:pools[6].length}});
   if(request.method!=="POST"||url.pathname!=="/roll")return json({error:"Not found"},404);
   if(!configured)return json({error:"Roll service is not configured. Contact the Arbiter."},503);
   if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"JSON required"},415);
@@ -30,10 +30,10 @@ export default {async fetch(request,env){
   const receipt=["Sundered Steps","Loot crate "+number,gang,name+" ("+cost+" credits)",category,source,note,stamp,"Roll "+id,"Salvage v5"].filter(Boolean).join(" | ");
   const message={allowed_mentions:{parse:[]},embeds:[{title:"LOOT RECOVERY CONFIRMED",color:0xc5a05b,fields:[{name:"Gang",value:md(gang),inline:true},{name:"Loot crate",value:String(number),inline:true},{name:"Item",value:md(name),inline:false},{name:"Value",value:String(cost)+" credits",inline:true},{name:"Source",value:md(source).slice(0,1024),inline:false},...(category?[{name:"Category",value:category,inline:true}]:[]),...(note?[{name:"Notes",value:md(note).slice(0,1024),inline:false}]:[])],timestamp:stamp,footer:{text:"Roll "+id+" • Salvage v5"}}]};
   try{
-    const response=await fetch(webhook.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(message),redirect:"error"});
+    const response=await fetch(webhook.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(message),redirect:"manual"});
     if(!response.ok)return json({error:"Discord rejected or could not accept the roll (HTTP "+response.status+"). Contact the Arbiter before trying again.",rollId:id},502);
     let post;try{post=await response.json()}catch{return json({error:"Discord returned HTTP "+response.status+" without a readable receipt. Check the channel with the Arbiter before trying again.",rollId:id},502)}
     if(!post?.id)return json({error:"Discord confirmation was incomplete. Contact the Arbiter before trying again.",rollId:id},502);
     return json({id,stamp,gang,number,name,cost,source,note,category,receipt,discordMessageId:post.id});
-  }catch{return json({error:"The Worker could not complete its outbound Discord request. Check the channel with the Arbiter before trying again.",rollId:id},502)}
+  }catch(e){const msg=String(e?.message||"").toLowerCase();const kind=/denied|forbidden|blocked|not allowed|policy|disallow/.test(msg)?"outbound request denied":/dns|resolve|enotfound|eai_again/.test(msg)?"DNS lookup failed":/certificate|tls|ssl/.test(msg)?"TLS connection failed":/timeout|timed out|abort/.test(msg)?"connection timed out":/redirect/.test(msg)?"redirect prevented":/connect|network|fetch failed|failed to fetch|socket|econn/.test(msg)?"network connection failed":"unclassified runtime error";return json({error:"Discord connection: "+kind+". Check the channel with the Arbiter before trying again.",rollId:id},502)}
 }};
