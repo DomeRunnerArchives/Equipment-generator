@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sundered Steps | Battle tools</title>
+<style>
+:root{color-scheme:dark;--bg:#101a19;--panel:#1a2523;--raise:#22302d;--line:#4a5548;--text:#efede4;--soft:#b9bdaf;--gold:#dbb56b;--ink:#101614;
+--p1:#dbb56b;--p2:#7fc4b8;--p3:#e08a6d;--p4:#a9c46c;--p5:#b9a3e3;--p6:#e59ab8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:20px 16px 64px}
+header{border-top:8px solid var(--gold);padding:18px 0 6px}
+header p{margin:4px 0 0;color:var(--soft)}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.15;margin:0}
+h2{font-size:1.35rem;margin:0 0 6px;color:var(--gold)}
+h3{font-size:1.1rem;margin:0}
+a{color:var(--gold)}
+nav,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+nav{margin:16px 0 22px;border-bottom:1px solid var(--line)}
+nav button,nav a{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--soft);padding:12px 4px;margin-right:12px;font-weight:600;text-decoration:none;min-height:44px}
+nav button[aria-current=true]{color:var(--text);border-color:var(--gold)}
+button,.btn{font:inherit;font-weight:600;min-height:44px;padding:9px 16px;border-radius:5px;border:1px solid var(--line);background:var(--raise);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--gold)}
+button.main{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input,select{font:inherit;min-height:44px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:#0c1413;color:var(--text)}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--gold);flex:none}
+label{display:block;font-weight:600;font-size:.92rem}
+label>input:not([type=checkbox]),label>select{margin-top:4px;font-weight:400}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}
+.soft{color:var(--soft);font-size:.92rem}
+.setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
+.brief{margin-top:24px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.part{padding:18px;border-top:1px solid var(--line)}
+.part:first-child{border-top:0}
+.top{display:flex;gap:12px;align-items:center}
+.top .name{flex:1;min-width:0}
+.kind{display:block;color:var(--soft);font-size:.88rem}
+.die{flex:none;min-width:44px;height:44px;padding:0 8px;display:grid;place-items:center;border:2px solid var(--c,var(--gold));border-radius:7px;font-weight:700;font-size:1.15rem;color:var(--c,var(--gold));font-variant-numeric:tabular-nums}
+.part p{margin:10px 0 0;max-width:68ch}
+.map{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-top:14px}
+.map svg{width:180px;height:180px;flex:none}
+.map ul{list-style:none;margin:0;padding:0}
+.map li{margin:5px 0}
+.sw{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px}
+.gangs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
+.gang>h3{color:var(--c);padding-bottom:6px;border-bottom:2px solid var(--c);overflow-wrap:anywhere}
+.item{margin-top:14px}
+.msg{min-height:1.5em;color:var(--gold)}
+/* walkthrough */
+.walk{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;margin-top:18px}
+.steps{position:relative;list-style:none;margin:0;padding:0}
+.steps button{width:100%;text-align:left;display:flex;gap:10px;background:none;border-color:transparent;font-weight:500}
+.steps button[aria-current=step]{background:var(--raise);border-color:var(--gold)}
+.tick{flex:none;width:24px;color:var(--gold);font-weight:700}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px}
+.step h3{margin-top:22px}
+.step ul{padding-left:20px}
+.step li{margin:6px 0}
+.roll{margin:12px 0;padding:14px;background:var(--raise);border-radius:5px}
+.out{margin-top:12px;display:flex;gap:12px;align-items:flex-start}
+.out:empty{display:none}
+.out>div:last-child{flex:1;min-width:0}
+.ctl{display:flex;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:.94rem;margin-top:8px}
+td,th{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{white-space:nowrap}
+.no{color:var(--soft);opacity:.65}
+@media(max-width:700px){.walk{grid-template-columns:1fr}.steps{display:flex;overflow-x:auto;gap:4px;padding-bottom:4px}.steps button{white-space:nowrap}.part,.step{padding:15px}.actions button{flex:1 1 45%}}
+@media print{:root{--bg:#fff;--panel:#fff;--raise:#fff;--text:#111;--soft:#444;--gold:#111;--line:#aaa;--p1:#7a5410;--p2:#14665a;--p3:#96391b;--p4:#4f6414;--p5:#57409a;--p6:#93305c}
+body{font-size:12px}main{padding:0;max-width:none}.noprint,nav{display:none!important}.brief{border:0;margin:0}.part{padding:10px 0;break-inside:avoid}svg,.sw{print-color-adjust:exact;-webkit-print-color-adjust:exact}.map svg{width:120px;height:120px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>The Sundered Steps</h1><p>Battle tools for Necromunda</p></header>
+<nav aria-label="Tools"><button id="navS">Scenario generator</button><button id="navP">Post-battle walkthrough</button><a href="./index.html">Loot rollers</a></nav>
+
+<div id="viewS">
+ <div class="noprint">
+  <h2>Set up a battle</h2>
+  <div class="setup">
+   <label>Players<select id="nP"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+   <label>Tactics per gang<select id="nT"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+   <label class="check"><input type="checkbox" id="dark"> Use Pitch Black rules</label>
+  </div>
+  <div class="setup" id="names"></div>
+  <button class="main" id="go">Roll scenario</button>
+ </div>
+ <div class="brief" id="brief" hidden aria-live="polite"></div>
+ <div class="noprint" id="share" hidden>
+  <p class="row actions" style="margin-top:18px"><button id="cpT">Copy for Discord</button><button id="cpL">Copy link</button><button id="prt">Print or save as PDF</button></p>
+ </div>
+ <p class="msg noprint" id="msg" role="status"></p>
+</div>
+
+<div id="viewP" hidden>
+ <h2 id="pTitle"></h2>
+ <p class="row"><button id="tabA">After a battle</button><button id="tabB">End of a cycle</button><button id="reset">Start over</button></p>
+ <div class="walk"><ol class="steps" id="steps"></ol><section class="step" id="step" tabindex="-1"></section></div>
+</div>
+<p class="soft" style="margin-top:32px">Fan-made campaign aid. Rules are summarised; the rulebook wins any disagreement. Page numbers are the printed pages of the 2026 Core Rulebook.</p>
+</main>
+<script>
+"use strict";
+/* ===== RULES: edit here for Sundered Steps house rules ===== */
+const RULES={
+deployment:{page:"144–145",list:[
+ ["Sniping Range","Roll off. The winner picks a table edge and the opponent takes the one opposite. Each gang sets up between its own edge and a line 12\" short of the centre line."],
+ ["Face Off","Roll off. The winner picks a table edge and the opponent takes the one opposite. Each gang sets up between its own edge and a line 9\" short of the centre line."],
+ ["Stand Off","Roll off. The winner picks a table edge and the opponent takes the one opposite. Each gang sets up between its own edge and a line 6\" short of the centre line."],
+ ["Ambush","The defender sets up within 6\" of the table centre. The attacker sets up anywhere 12\" or more from the centre."],
+ ["Free For All","Roll off. The winner picks a table quarter and the opponent takes the diagonal one. Set up inside your quarter, 9\" or more from the centre."],
+ ["Chance Encounter","Roll off. The winner picks a corner and sets up within 9\" of it or the corner diagonally opposite. The opponent uses the other two corners. Split each crew between its two corners as evenly as possible."]]},
+objective:{page:"146",list:[
+ ["King of the Hive","One objective goes in the table centre. Holding it in the End phase scores 1 VP. First to 3 VP wins.",1],
+ ["Turf War","From round 3, check each End phase: if only one gang has models within 9\" of the centre that aren't Seriously Injured or Damaged, that gang wins.",1],
+ ["Tunnel Clash","One objective goes in the centre. Roll off, then each player adds one, 6\" or more from table edges and other objectives. Holding two in the End phase scores 1 VP. First to 3 VP wins.",1],
+ ["Object Lesson","Each End phase, score 1 VP per enemy taken Out of Action that round. Add 1 VP if it was a Leader, Champion or Brute, and 1 VP if a Fight, Coup de Grâce or Sabotage action did it. First to 10 VP wins; if both reach 10, it's a draw.",1],
+ ["Flank 'em","The attacker picks an edge and puts an objective at its midpoint, 6\" in. The defender mirrors it on the opposite edge. Holding both in the End phase scores 1 VP. First to 3 VP wins.",1],
+ ["Burn Them Out","Defender first, take turns placing three objectives each in the other gang's deployment zone, 6\" apart where possible. In the End phase, each one you hold in the enemy zone scores 1 VP and is removed. First to 2 VP wins; if both reach 2, it's a draw.",1]],
+ tail:"A gang also wins if it is the only one with models left on the table. If nobody has any left, it's a draw."},
+side:{page:"147",list:[
+ ["Stitch 'em Up!","During a Coup de Grâce, a fighter can plant evidence on the target in place of the Strength roll-off to finish them. Do this at least once in the battle."],
+ ["The Package","After deployment, give one of your fighters on the table the package. From round 3, get them touching a table edge in the enemy zone by the End phase. If that zone has no edge, use the table centre."],
+ ["Settle a Score","After deployment, randomly pick an enemy on the table, but not the Leader, and announce it. You succeed once that model is Out of Action or has left the table, checked in the End phase."],
+ ["Crippling Strike","In any End phase, have at least half the enemy models on the table Seriously Injured, Seriously Damaged or Engaged."],
+ ["Spread Unrest","Have an Active fighter, not a Beast, perform Graffiti (Double) in the enemy zone at least once. If the enemy has no zone, do it within 6\" of the centre."],
+ ["Protect the Future","After deployment, randomly pick one of your Prospects on the table and announce it. Keep them on the table to the end. With no Prospects, use a Ganger; with neither, re-roll this job."]]},
+crew:{page:"147",list:[
+ ["Escalating Engagement","Both gangs: Hybrid (3+D3) crew, with Reinforcements (5). D3 reinforcements arrive each round from round 1."],
+ ["Hold Nothing Back!","Both gangs: Custom (10) crew."],
+ ["Patrol","Both gangs: Hybrid (3+4) crew."],
+ ["Surprise Attack","Attacker: Hybrid (4+4) crew. Defender: Custom (3) crew with Reinforcements (7). D3 of the defender's reinforcements arrive each round from round 1."],
+ ["Strike Force","Both gangs: Custom (5) crew."],
+ ["Scouting Force","Both gangs: Hybrid (D3+5) crew."]]},
+visibility:{page:"142",list:[["Full Night Cycle",3],["Near Night",6],["Near Night",6],["Near Day",12],["Near Day",12],["Full Day Cycle",24]]},
+tactics:{page:"148–149",list:[ /* in D66 order, two results each: 11–12, 13–14, 15–16, 21–22 … 65–66 */
+ ["Point-blank Shot","Your fighter activates","Pick one of their weapons without Heavy or Blast. It has the Light trait this activation."],
+ ["Hidden Stash","Your fighter activates","They can Reload as a Free action this activation."],
+ ["Suppressing Fire","Your fighter has just resolved a ranged attack","The target is Suppressed, hit or miss. Skills can't stop it."],
+ ["Burst of Courage","Before you take a Bottle check","You pass it without rolling."],
+ ["Adrenaline Surge","Your fighter activates","They get one extra action this activation."],
+ ["Desperate Effort","It's your turn to pick a fighter to activate","Activate one of yours as if they were Ready. Afterwards they are Suppressed and take one automatic, unpreventable Wound (L1)."],
+ ["Grenade Bouquet","Your fighter attacks with a Blast grenade, before the Hit roll","Resolve three attacks on the same target. All of them scatter, then the grenade is Out of Ammo."],
+ ["Quick Finish","Your fighter activates","They can Coup de Grâce as a Free action this activation."],
+ ["Remorseless Killer","Your fighter starts a Coup de Grâce, before any dice","The target goes Out of Action with no roll."],
+ ["Last Gasp","Your fighter is taken Out of Action, before removal","They make one Shoot or Fight action, whatever their Status, and are then removed."],
+ ["Thundering Charge","Your fighter declares a Charge, before the distance roll","Roll two D6 for distance and use whichever you prefer."],
+ ["Chain Attack","Your fighter has resolved a Fight and is no longer Engaged","They Charge again as a Free action, even if they already charged. This one moves D6+2\"."],
+ ["Opening Volley","Start of round 1, before the first Priority roll","One of your fighters shoots straight away and keeps their Ready marker."],
+ ["\u201cYou!\u201d","Your fighter activates","Name an enemy fighter. Yours gets +1 to Wound them all battle, but must aim any enemy-targeting action at them while they're on the table."],
+ ["Rapid Healing","Your fighter activates","They regain one Wound lost earlier in the battle."],
+ ["Reckless Attack","Your fighter activates","Improve their Weapon Skill by 1 this activation. Until they next activate, enemy fighters targeting them count as WS 2+."],
+ ["Rapid Fire","Your fighter activates","They can Shoot as a Free action this activation."],
+ ["Crossfire","Your fighter activates","Their ranged attacks automatically hit an enemy that another of your fighters has already targeted this round. Still roll to Hit for weapon traits."]]},
+advance:[[2,2,"+1 Leadership, +1 Intelligence, or a random Primary skill",5],[3,4,"+1 Cool or +1 Willpower",5],[5,5,"Choose a Primary skill, or a random Secondary skill",10],[6,6,"+1 Initiative or +1 Movement",10],[7,8,"Choose a Secondary skill",15],[9,9,"+1 Weapon Skill or +1 Ballistic Skill",15],[10,10,"+1 Strength or +1 Toughness",20],[11,11,"+1 Wounds, +1 Attacks or +1 Save",20],[12,12,"Choose any skill",30]],
+workPay:15,maxWorkers:5,repPay:10
+};
+/* ===== END OF RULES ===== */
+
+const $=i=>document.getElementById(i);
+function h(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){if(k==="class")e.className=props[k];else if(k==="c")e.style.setProperty("--c",props[k]);else if(k.startsWith("on"))e.addEventListener(k.slice(2),props[k]);else e.setAttribute(k,props[k])}e.append(...kids.flat().filter(x=>x!=null));return e}
+function die(n){const b=new Uint32Array(1),lim=Math.floor(2**32/n)*n;do crypto.getRandomValues(b);while(b[0]>=lim);return b[0]%n+1}
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const col=i=>`var(--p${i+1})`;
+
+/* ---------- Scenario ---------- */
+let S=null;
+const tacIdx=r=>(Math.floor(r/10)-1)*3+Math.floor((r%10-1)/2);
+const gname=i=>(S.names[i]||"").trim()||"Gang "+(i+1);
+function newTac(have){let r;do r=die(6)*10+die(6);while(have.some(x=>tacIdx(x)===tacIdx(r)));return r}
+function hand(n){const a=[];while(a.length<n)a.push(newTac(a));return a}
+function names(){return[...$("names").querySelectorAll("input")].map(i=>i.value)}
+function drawNames(vals=names()){$("names").replaceChildren(...Array.from({length:+$("nP").value},(_,i)=>{const inp=h("input",{maxlength:"60",placeholder:"Optional",oninput:()=>{if(S){S.names=names();show()}}});inp.value=vals[i]||"";return h("label",{},"Gang "+(i+1)+" name",inp)}))}
+function rollAll(){const n=+$("nP").value,t=+$("nT").value;S={dep:die(6),obj:die(6),crew:die(6),vis:die(6),dark:$("dark").checked,side:Array.from({length:n},()=>die(6)),tac:Array.from({length:n},()=>hand(t)),names:names()};show()}
+function fit(){drawNames();if(!S)return;const n=+$("nP").value,t=+$("nT").value;S.names=names();S.dark=$("dark").checked;S.side.length=Math.min(S.side.length,n);S.tac.length=Math.min(S.tac.length,n);while(S.side.length<n)S.side.push(die(6));while(S.tac.length<n)S.tac.push([]);S.tac.forEach(a=>{a.length=Math.min(a.length,t);while(a.length<t)a.push(newTac(a))});show()}
+function encode(){return"s="+[S.dep,S.obj,S.crew,S.vis,S.dark?1:0,S.side.join(""),S.tac.map(a=>a.join(".")).join("_")].join("-")+"&n="+S.names.map(encodeURIComponent).join(",")}
+function decode(hash){try{const m=/^#s=([1-6])-([1-6])-([1-6])-([1-6])-([01])-([1-6]{2,6})-([1-6._]+)(?:&n=(.*))?$/.exec(hash);if(!m)return null;const side=[...m[6]].map(Number),tac=m[7].split("_").map(x=>x.split(".").map(Number));const len=tac[0].length;if(tac.length!==side.length||len<1||len>5||tac.some(a=>a.length!==len||a.some(r=>!/^[1-6]{2}$/.test(r))||new Set(a.map(tacIdx)).size!==len))return null;const nm=(m[8]||"").split(",").map(x=>decodeURIComponent(x).slice(0,60));return{dep:+m[1],obj:+m[2],crew:+m[3],vis:+m[4],dark:m[5]==="1",side,tac,names:side.map((_,i)=>nm[i]||"")}}catch{return null}}
+function map(n){
+ const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 36 36");s.setAttribute("role","img");s.setAttribute("aria-label","Deployment zones on a 36 inch table");
+ const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)};
+ add("rect",{width:36,height:36,fill:"var(--raise)"});
+ const z=(d,i)=>add("path",{d,fill:col(i),"fill-opacity":.6,"fill-rule":"evenodd"});
+ if(n<4){const w=[6,9,12][n-1];z(`M0 0H36V${w}H0Z`,0);z(`M0 ${36-w}H36V36H0Z`,1);add("path",{d:"M0 18H36",stroke:"var(--soft)","stroke-width":.25,"stroke-dasharray":"1 1"})}
+ if(n===4){z("M0 0H36V36H0ZM18 6a12 12 0 1 0 .01 0Z",0);z("M18 12a6 6 0 1 0 .01 0Z",1)}
+ if(n===5){z("M0 0H18V9A9 9 0 0 0 9 18H0Z",0);z("M36 36H18V27A9 9 0 0 0 27 18H36Z",1)}
+ if(n===6){z("M0 0H9A9 9 0 0 1 0 9ZM36 36H27A9 9 0 0 1 36 27Z",0);z("M36 0V9A9 9 0 0 1 27 0ZM0 36V27A9 9 0 0 1 9 36Z",1)}
+ add("path",{d:"M17 18h2M18 17v2",stroke:"var(--text)","stroke-width":.4});add("rect",{width:36,height:36,fill:"none",stroke:"var(--soft)","stroke-width":.4});
+ const key=n===4?["Attacker","Defender"]:["Roll-off winner","Opponent"];
+ return h("div",{class:"map"},s,h("ul",{},key.map((k,i)=>h("li",{},h("span",{class:"sw",style:"background:"+col(i)}),k)),h("li",{class:"soft"},"Drawn for a 36\" table")))
+}
+function line(kind,roll,name,fn,c){return h("div",{class:"top",c:c||"var(--gold)"},h("span",{class:"die"},String(roll)),h("div",{class:"name"},h("span",{class:"kind"},kind),h("h3",{},name)),h("button",{class:"noprint",onclick:fn,"aria-label":"Re-roll "+kind+": "+name},"Re-roll"))}
+function show(){
+ const R=RULES,one=(k,sk,label,by,extra)=>{const e=R[k].list[S[sk]-1];return h("section",{class:"part"},line(`${label} · p. ${R[k].page}`,S[sk],e[0],()=>{S[sk]=die(6);show()}),h("p",{},e[1]),R[k].tail?h("p",{},R[k].tail):null,extra,h("p",{class:"soft"},by))};
+ const parts=[one("deployment","dep","Deployment","Rolled by the challenger."+(S.side.length>2?" The table covers two sides, so agree zones for the extra gangs.":""),map(S.dep)),one("objective","obj","Objective","Rolled by the challenger."),one("crew","crew","Crew","Rolled by the challenged player.")];
+ if(S.dark){const v=R.visibility.list[S.vis-1];parts.push(h("section",{class:"part"},line("Visibility · p. "+R.visibility.page,S.vis,v[0],()=>{S.vis=die(6);show()}),h("p",{},`Models can't see targets more than ${v[1]}" away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9"; these don't stack.`)))}
+ parts.push(h("section",{class:"part"},h("p",{class:"soft",style:"margin:0 0 12px"},`Side jobs, p. ${R.side.page}. Gang tactics, p. ${R.tactics.page}. Each tactic works once per battle.`),h("div",{class:"gangs"},S.side.map((r,i)=>{const j=R.side.list[r-1];return h("div",{class:"gang",c:col(i)},h("h3",{},gname(i)),h("div",{class:"item"},line("Side job",r,j[0],()=>{S.side[i]=die(6);show()},col(i)),h("p",{},j[1])),S.tac[i].map((t,k)=>{const e=R.tactics.list[tacIdx(t)];return h("div",{class:"item"},line("Gang tactic",t,e[0],()=>{S.tac[i][k]=newTac(S.tac[i].filter((_,q)=>q!==k));show()},col(i)),h("p",{},h("strong",{},"When: "),e[1]+"."),h("p",{},e[2]))}))}))));
+ $("brief").replaceChildren(...parts);$("brief").hidden=$("share").hidden=false;store("ss-scenario-v1",encode())
+}
+function asText(){const R=RULES,o=["**Sundered Steps battle**",S.names.map((_,i)=>gname(i)).join(" vs "),`Deployment: ${R.deployment.list[S.dep-1][0]} (${S.dep})`,`Objective: ${R.objective.list[S.obj-1][0]} (${S.obj})`,`Crew: ${R.crew.list[S.crew-1][0]} (${S.crew})`];if(S.dark)o.push(`Visibility: ${R.visibility.list[S.vis-1][0]}, ${R.visibility.list[S.vis-1][1]}"`);S.side.forEach((r,i)=>o.push(`${gname(i)}: ${R.side.list[r-1][0]}; tactics ${S.tac[i].map(t=>R.tactics.list[tacIdx(t)][0]).join(", ")}`));return o.join("\n")}
+async function copy(t,out,ok){try{await navigator.clipboard.writeText(t);out.textContent=ok}catch{const a=h("textarea",{readonly:"",rows:"6",style:"width:100%","aria-label":"Text to copy"});a.value=t;out.replaceChildren("Copy this text: ",a);a.select()}}
+const link=()=>location.href.split("#")[0]+"#"+encode();
+$("go").onclick=()=>{rollAll();$("brief").scrollIntoView({block:"start"})};
+$("nP").onchange=$("nT").onchange=$("dark").onchange=fit;
+$("cpT").onclick=()=>copy(asText()+"\n"+link(),$("msg"),"Copied. Paste it into Discord.");
+$("cpL").onclick=()=>copy(link(),$("msg"),"Link copied. It opens this exact scenario.");
+$("prt").onclick=()=>window.print();
+function open(s){S=s;$("nP").value=s.side.length;$("nT").value=s.tac[0].length;$("dark").checked=s.dark;drawNames(s.names);show()}
+
+/* ---------- Walkthrough ---------- */
+const fresh=()=>({part:0,at:[0,0],done:{},f:{}});
+let P=Object.assign(fresh(),load("ss-postbattle-v1")||{});
+const saveP=()=>store("ss-postbattle-v1",P);
+const ul=(...x)=>h("ul",{},x.map(t=>h("li",{},t)));
+const p=(...x)=>h("p",{},...x);
+const H=t=>h("h3",{},t);
+const A=(t,u)=>h("a",{href:u,...(u.startsWith("http")?{target:"_blank",rel:"noopener"}:{})},t);
+const MM=()=>p(A("Open Munda Manager","https://www.mundamanager.com/")," to update the roster.");
+function roller(label,fn,...before){const out=h("div",{class:"out",role:"status"});return h("div",{class:"roll"},before,h("button",{onclick:()=>{const[r,...b]=fn();out.replaceChildren(h("span",{class:"die"},String(r)),h("div",{},b))}},label),out)}
+function field(k,label,type="number",attrs={}){const i=h("input",{type,...attrs,oninput:()=>{P.f[k]=i.value;saveP();sync()}});i.value=P.f[k]??(type==="number"?"0":"");return h("label",{},label,i)}
+let sync=()=>{};
+const num=(k,max=1e6)=>Math.max(0,Math.min(max,parseInt(P.f[k],10)||0));
+const PARTS=[{t:"After every battle",pg:"86–87",s:[
+ ["Wrap-up",()=>[p("Settle every model that ended the battle, or fled it, Seriously Injured or Seriously Damaged. Do this while both players are at the table."),H("Do they pull through?"),p("Roll a D6 for each one. On 3+ they are fine. On 1–2 they count as Out of Action and take a roll on the Lasting Injury or Damage table."),roller("Roll survival (D6)",()=>{const r=die(6);return[r,r>2?"Survives with no further effect.":"Goes Out of Action. Now roll on the Lasting Injury or Damage table in the rulebook."]}),H("Can captives escape?"),p("Roll for each model that got a Captured result (61–62)."),roller("Roll escape (D6)",()=>{const r=die(6);if(r===1)return[r,"Killed or destroyed while escaping. Delete them from the roster."];if(r<5){const c=die(6);return[r,`Ransomed for ${c*10} credits (D6 rolled ${c}). Pay in Update Roster and they go into Recovery. If you don't, they are lost and their equipment goes to the Stash.`]}return[r,"Escapes, and goes into Recovery."]})]],
+ ["Reassign territory",()=>[p("The winner takes the territory that was staked."),p("After a draw, nothing changes hands: a controlled territory stays with its owner, and an unclaimed one returns to the pool.")]],
+ ["Receive rewards",()=>[H("Loot"),p("Equipment you win goes into your Stash. If you earned a loot crate with a result of 5 or 6, use the ",A("loot rollers","./index.html"),"."),H("Reputation"),p("Apply gains first, then losses. Reputation never falls below 1."),H("Experience for each model"),ul("1 XP for taking part","1 XP for causing an enemy to become Seriously Injured or Damaged","2 XP for taking an enemy Out of Action, plus 1 more for a Leader, Champion, Brute or Vehicle","1 XP for assisting another fighter's successful Recovery test (not Vehicles)","1 XP for controlling an objective in an End phase, once per battle (not Vehicles or Pets)"),p("One activation scores only once per enemy. If it both Seriously Injures them and takes them Out, count just the Out of Action XP.")]],
+ ["Clean house",()=>[p("Delete dead fighters and destroyed vehicles from the roster."),ul("If you had a model on the table at the end, a dead fighter's equipment goes to your Stash. If not, it is lost.","You can also retire models now. Whether their equipment is kept depends on their type."),MM()]],
+ ["Report results",()=>{const out=h("p",{class:"msg",role:"status"}),win=h("select",{onchange:()=>{P.f.win=win.value;saveP()}});
+  sync=()=>{const v=[["draw","Draw"],["a",P.f.a||"Gang 1"],["b",P.f.b||"Gang 2"]];win.replaceChildren(...v.map(([x,t])=>h("option",{value:x},t)));win.value=P.f.win||"draw"};sync();
+  return[p("Send this to the Arbiter so the campaign can be updated."),h("div",{class:"setup"},field("a","Gang 1","text",{maxlength:"60"}),field("b","Gang 2","text",{maxlength:"60"}),h("label",{},"Winner",win),field("terr","Territory won","text",{maxlength:"80",placeholder:"None"}),field("ka","Enemies gang 1 took Out","number",{min:"0"}),field("kb","Enemies gang 2 took Out","number",{min:"0"})),h("button",{class:"main",onclick:()=>{const a=P.f.a||"Gang 1",b=P.f.b||"Gang 2",w=P.f.win;copy(`**Battle result**\n${a} vs ${b}\nWinner: ${w==="a"?a:w==="b"?b:"Draw"}\nTerritory won: ${P.f.terr||"None"}\nTaken Out of Action: ${a} ${num("ka")}, ${b} ${num("kb")}`,out,"Copied. Paste it into Discord.")}},"Copy for Discord"),out]}]]},
+{t:"End of a cycle",pg:"88–93",s:[
+ ["Post-cycle actions",()=>{const boost=h("select",{},[0,1,2,3,4,5].map(n=>h("option",{value:n},n?`+${n} (${n*50} credits)`:"None")));
+  return[p("Each model can take one action, in any order you like. Models in Recovery or with a Critical Injury or Critical Damage can't act."),H("Leaders and Champions"),ul("Medical Escort: take a Critically Injured fighter to the Doc for 30 credits. If nobody pays, they die.","Fit Bionics: pay 50 credits for each Lasting Injury removed from another fighter. Critical Injuries don't qualify. That fighter can't act, and can't also get a Medical Escort.","Develop Tactics: add a new gang tactic to your roster.","Visit Trading Post: lets the gang buy there in Update Roster."),H("Everyone else"),ul("Train: any model gains 2 XP.",`Work Territory: Leaders, Champions, Gangers and Prospects earn ${RULES.workPay} credits each, up to ${RULES.maxWorkers} fighters.`,"Visit Chop Shop: a vehicle removes Lasting Damage, including Critical Damage, for 50 credits each."),H("Medical Escort roll"),p("Resolve this, bionics and the chop shop at the start of Update Roster."),roller("Roll Medical Escort (D6)",()=>{const r=die(6),t=r+(+boost.value);const b=+boost.value?` (rolled ${r}, +${boost.value})`:"";if(t===1)return[t,"Complications. The fighter dies."];if(t<4){const q=die(6);return[t,`Stabilised${b}. Second die is ${q}: apply Lasting Injury result 5${q} from the rulebook.`]}return[t,`Full recovery${b}. The fighter goes into Recovery with no lasting effect.`]},h("label",{style:"margin-bottom:12px"},"Better supplies, paid before rolling",boost))]}],
+ ["Collect income",()=>{const out=h("p",{role:"status"});sync=()=>{const r=num("rep"),w=num("work",RULES.maxWorkers);out.replaceChildren(h("strong",{},`Add ${r*RULES.repPay+w*RULES.workPay} credits to the Stash`),`: ${r*RULES.repPay} from Reputation and ${w*RULES.workPay} from working territory. Add territory Boons on top.`)};sync();return[p(`Collect the Boons from every territory you control, plus ${RULES.repPay} credits for each point of Reputation.`),h("div",{class:"roll"},h("div",{class:"setup"},field("rep","Reputation","number",{min:"1"}),field("work","Fighters who worked territory","number",{min:"0",max:String(RULES.maxWorkers)})),out)]}],
+ ["Advance models",()=>[p("Roll 2D6 for each rank a model gained from XP this cycle. You can take the result rolled or any lower one. If every option would break a characteristic maximum, choose from the whole table."),roller("Roll advancement (2D6)",()=>{const a=die(6),b=die(6),t=a+b;return[t,`Rolled ${a} and ${b}. Choose any result that isn't faded.`,h("table",{},h("tr",{},h("th",{},"2D6"),h("th",{},"Advancement"),h("th",{},"Value")),RULES.advance.map(([lo,hi,x,c])=>h("tr",{class:lo<=t?"":"no"},h("td",{},lo===hi?String(lo):lo+"–"+hi),h("td",{},x),h("td",{},"+"+c+" cr"))))]}),p("Raise the model's credits value by the amount shown."),MM()]],
+ ["Visit the Trading Post",()=>{const out=h("p",{role:"status"});sync=()=>out.replaceChildren(h("strong",{},`${num("lead")*2+num("champ")} Trade Points`)," to spend this cycle. Unspent points are lost.");sync();return[p("Recruit models, and buy or sell equipment."),ul("Your own Equipment List is always open. The Trading Post needs at least one fighter who took the Visit Trading Post action.","Trading Post items cost credits and Trade Points.","Exclusive items must be on the model's own Equipment List.","Stash items sell for half their value, rounded up, with a minimum of 5 credits."),h("div",{class:"roll"},h("div",{class:"setup"},field("lead","Leaders who visited","number",{min:"0"}),field("champ","Champions who visited","number",{min:"0"})),out)]}],
+ ["Share out equipment",()=>[p("Move weapons and wargear between your models and the Stash."),ul("Exclusive items can only go to models whose own Equipment List includes them.","A model with more than three weapons needs a Model Card for each equipment set."),MM()]],
+ ["Final clean-up",()=>[p("Clear every Recovery box, then delete dead, destroyed and retired models."),MM(),p("That's the cycle finished.")]]]}];
+const key=i=>P.part+":"+i;
+function walk(focus){
+ sync=()=>{};const part=PARTS[P.part],i=Math.min(P.at[P.part]||0,part.s.length-1),n=part.s.length,done=part.s.filter((_,k)=>P.done[key(k)]).length;
+ $("pTitle").textContent=`${part.t}: ${done} of ${n} steps done`;
+ $("tabA").className=P.part?"":"main";$("tabB").className=P.part?"main":"";$("tabA").setAttribute("aria-pressed",!P.part);$("tabB").setAttribute("aria-pressed",!!P.part);
+ const go=k=>{P.at[P.part]=k;saveP();walk(true)};
+ $("steps").replaceChildren(...part.s.map((s,k)=>h("li",{},h("button",{onclick:()=>go(k),...(k===i?{"aria-current":"step"}:{})},h("span",{class:"tick"},P.done[key(k)]?"✓":String(k+1)),s[0],P.done[key(k)]?h("span",{style:"position:absolute;clip-path:inset(50%)"}," (done)"):null))));
+ const last=i===n-1,c=h("input",{type:"checkbox",onchange:()=>{P.done[key(i)]=c.checked;saveP();walk()}});c.checked=!!P.done[key(i)];
+ $("step").replaceChildren(h("h2",{},part.s[i][0]),h("p",{class:"soft"},`Step ${i+1} of ${n} · Core Rulebook pp. ${part.pg}`),...part.s[i][1](),h("label",{class:"check",style:"margin-top:18px"},c,"This step is done"),h("div",{class:"ctl"},h("button",{onclick:()=>go(i-1),...(i?{}:{disabled:""})},"Back"),h("button",{class:"main",onclick:()=>{P.done[key(i)]=true;if(last){saveP();walk(true)}else go(i+1)}},last?"Finish":"Done, next step")));
+ if(focus){$("step").focus({preventScroll:true});if(innerWidth<701){const b=$("steps").children[i];$("steps").scrollLeft=b.offsetLeft-20}if($("pTitle").getBoundingClientRect().top<0)$("pTitle").scrollIntoView()}
+}
+const part=x=>{P.part=x;saveP();walk()};
+$("tabA").onclick=()=>part(0);$("tabB").onclick=()=>part(1);
+let arm=0;$("reset").onclick=e=>{if(!arm){e.target.textContent="Tap again to clear all ticks";arm=setTimeout(()=>{arm=0;$("reset").textContent="Start over"},4000);return}clearTimeout(arm);arm=0;e.target.textContent="Start over";const x=P.part;P=fresh();P.part=x;saveP();walk()};
+
+function view(v){$("viewS").hidden=v!=="s";$("viewP").hidden=v!=="p";$("navS").setAttribute("aria-current",v==="s");$("navP").setAttribute("aria-current",v==="p")}
+$("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("navP").onclick=()=>{view("p");history.replaceState(null,"","#post-battle")};
+function route(){const s=decode(location.hash);if(s)open(s);view(location.hash==="#post-battle"?"p":"s")}
+drawNames();walk();const old=decode("#"+(load("ss-scenario-v1")||""));if(old)open(old);route();addEventListener("hashchange",route);
+</script>
+</body>
+</html>
