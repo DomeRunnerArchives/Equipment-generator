@@ -49,6 +49,14 @@ label>input:not([type=checkbox]),label>select{margin-top:4px;font-weight:400}
 .gangs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
 .gang>h3{color:var(--c);padding-bottom:6px;border-bottom:2px solid var(--c);overflow-wrap:anywhere}
 .item{margin-top:14px}
+.stake{background:var(--raise)}
+textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:#0c1413;color:var(--text);margin-top:4px}
+.held{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-top:18px}
+.held>section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;break-inside:avoid}
+.held input{font-weight:700}
+.held p{margin:4px 0 0}
+#owners td:last-child{white-space:normal;min-width:150px}
+.scroll{overflow-x:auto}
 .msg{min-height:1.5em;color:var(--gold)}
 /* walkthrough */
 .walk{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;margin-top:18px}
@@ -81,7 +89,7 @@ body{font-size:12px}main{padding:0;max-width:none}.noprint,nav{display:none!impo
 <body>
 <main>
 <header><h1>The Sundered Steps</h1><p>Battle tools for Necromunda</p></header>
-<nav class="campaign-nav" aria-label="Campaign tools"><a href="./index.html">Standings</a><a href="./gangs.html">Gangs</a><button id="navS">Scenario generator</button><button id="navP">Post-battle walkthrough</button><a href="./loot.html">Loot rollers</a></nav>
+<nav class="campaign-nav" aria-label="Campaign tools"><a href="./index.html">Standings</a><a href="./gangs.html">Gangs</a><button id="navT">Territory draw</button><button id="navS">Scenario generator</button><button id="navP">Post-battle walkthrough</button><a href="./loot.html">Loot rollers</a></nav>
 
 <div id="viewS">
  <div class="noprint">
@@ -90,6 +98,7 @@ body{font-size:12px}main{padding:0;max-width:none}.noprint,nav{display:none!impo
    <label>Players<select id="nP"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
    <label>Tactics per gang<select id="nT"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
    <label class="check"><input type="checkbox" id="dark"> Use Pitch Black rules</label>
+   <label>Territory at stake<select id="terr"></select></label>
   </div>
   <div class="setup" id="names"></div>
   <button class="main" id="go">Roll scenario</button>
@@ -101,6 +110,28 @@ body{font-size:12px}main{padding:0;max-width:none}.noprint,nav{display:none!impo
  <p class="msg noprint" id="msg" role="status"></p>
 </div>
 
+<div id="viewT" hidden>
+ <h2>Draw starting territories</h2>
+ <div id="tSetup" class="noprint">
+  <p class="soft">Every gang gets a Settlement plus a random territory from the numbered list of 32. Each number can only be drawn once.</p>
+  <p class="soft">This tool saves the draw on your device, not in Munda Manager. Share the draw link with the campaign and record official ownership changes in Munda Manager.</p>
+  <label>Gangs taking part, one per line<textarea id="tNames" rows="8"></textarea></label>
+  <p class="row"><button id="tFill">Fill in from Munda Manager</button></p>
+  <div class="setup"><label>Territories drawn per gang<select id="tEach"><option>1</option><option>2</option><option>3</option></select></label></div>
+  <button class="main" id="tGo">Draw territories</button>
+ </div>
+ <div id="tOut" hidden>
+  <p class="row actions noprint"><button id="tCopy">Copy for Discord</button><button id="tLink">Copy link</button><button id="tPrint">Print or save as PDF</button><button id="tUndo">Undo</button><button id="tClear">Clear and start again</button></p>
+  <div class="held" id="held"></div>
+  <form class="setup noprint" id="tLate"><label>Add a late gang<input id="tLateName" maxlength="60" placeholder="Gang name"></label><button style="align-self:end">Add and draw</button></form>
+  <h2 style="margin-top:28px">All 32 territories</h2>
+  <p class="soft">Change the owner after a battle to keep the scenario generator's list up to date.</p>
+  <div class="scroll"><table id="owners"></table></div>
+ </div>
+ <p class="msg noprint" id="tMsg" role="status"></p>
+</div>
+
+<datalist id="gangL"></datalist><datalist id="terrL"></datalist>
 <div id="viewP" hidden>
  <h2 id="pTitle"></h2>
  <p class="row"><button id="tabA">After a battle</button><button id="tabB">End of a cycle</button><button id="reset">Start over</button></p>
@@ -108,6 +139,7 @@ body{font-size:12px}main{padding:0;max-width:none}.noprint,nav{display:none!impo
 </div>
 <p class="soft" style="margin-top:32px">Fan-made campaign aid. Rules are summarised; the rulebook wins any disagreement. Page numbers are the printed pages of the 2026 Core Rulebook.</p>
 </main>
+<script src="./campaign-api.js"></script>
 <script>
 "use strict";
 /* ===== RULES: edit here for Sundered Steps house rules ===== */
@@ -162,7 +194,31 @@ tactics:{page:"148–149",list:[ /* in D66 order, two results each: 11–12, 13�
  ["Rapid Fire","Your fighter activates","They can Shoot as a Free action this activation."],
  ["Crossfire","Your fighter activates","Their ranged attacks automatically hit an enemy that another of your fighters has already targeted this round. Still roll to Hit for weapon traits."]]},
 advance:[[2,2,"+1 Leadership, +1 Intelligence, or a random Primary skill",5],[3,4,"+1 Cool or +1 Willpower",5],[5,5,"Choose a Primary skill, or a random Secondary skill",10],[6,6,"+1 Initiative or +1 Movement",10],[7,8,"Choose a Secondary skill",15],[9,9,"+1 Weapon Skill or +1 Ballistic Skill",15],[10,10,"+1 Strength or +1 Toughness",20],[11,11,"+1 Wounds, +1 Attacks or +1 Save",20],[12,12,"Choose any skill",30]],
-workPay:15,maxWorkers:5,repPay:10
+workPay:15,maxWorkers:5,repPay:10,
+territories:{page:"128–133",
+ /* the 32 numbered territories, in order 1 to 32 */
+ list:["Rogue Doc Shop","Old Ruins","Generatorium","Mess Shack","Collapsed Dome","Bullet Den","Gambling Den","Rogue Doc Shop","Drinking Hole","Fighting Pit","Old Ruins","Fence Hangout","Gambling Den","Mine Workings","Fence Hangout","Generatorium","Tech Bazaar","Corpse Farm","Mine Workings","Mess Shack","Generatorium","Synth Still","Tech Bazaar","Tunnels","Drinking Hole","Fighting Pit","Promethium Cache","Promethium Cache","Bone Shrine","Bounty Den","Bounty Den","Tunnels"],
+ settlement:"15 credits, or a Ganger for 25 credits less",
+ /* name: [boon, battlefield effect name, battlefield effect] */
+ types:{
+ "Bullet Den":["15 credits, or an Ammo-Jack for 30 credits less if you have none","Plentiful Ammo","Once per round, each gang can Reload as a Free action."],
+ "Rogue Doc Shop":["15 credits, or a Rogue Doc for 30 credits less if you have none","Supplies Everywhere","A fighter who offers assistance adds two Injury dice, not one."],
+ "Mess Shack":["15 credits, or a Slopper for 30 credits less if you have none","Well Fed","All models get +1 Leadership."],
+ "Drinking Hole":["15 credits, or a Hive Watcher for 30 credits less if you have none","Bar Brawl","No ranged weapons can be used in round 1."],
+ "Fence Hangout":["15 credits, or a Dome Runner for 30 credits less if you have none","Scrapper's Delight","A gang that completes its side job earns an extra D3x10 credits."],
+ "Bounty Den":["25 credits","Bounty Board","Each gang gets one additional side job. Both are rolled below."],
+ "Generatorium":["15 credits and +1 Reputation","Power Glow","The Visibility rule has no effect."],
+ "Corpse Farm":["25 credits","Paid in Kind","A gang earns 10 credits for each enemy model it takes Out of Action."],
+ "Tunnels":["20 credits","Twisting Tunnels","Tunnel Warfare is in effect: the ceiling is one wall section high, so walls can't be climbed over and stairs and ladders can't be used."],
+ "Tech Bazaar":["15 credits, +1 TP each Post-cycle Sequence, and you can always buy from the Trading Post","Mind the Merchandise!","Weapons with the Blast (3\"/5\") or Template traits can't be used in round 1."],
+ "Promethium Cache":["15 credits, or 3 free hazard suits","Plentiful Promethium","Every weapon with Blaze (X+) gets better by 1, so Blaze (5+) becomes Blaze (4+)."],
+ "Collapsed Dome":["20 credits","Dangerous Footing","A natural 1 on an Agility test also deals a Str -, AP -, L1 Hit that Wounds automatically, with no save."],
+ "Bone Shrine":["25 credits","Revered Shrine","The defender places a shrine marker within 6\" of the table centre. Fighters earn XP for controlling it as if it were an objective."],
+ "Mine Workings":["20 credits, or 2 free respirators","Mine Dust Clouds","Visibility (18\") is in effect. Models can't see targets further away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9\"; these don't stack."],
+ "Gambling Den":["15 credits and +1 Reputation","Fortune Favours the Bold","Each player can re-roll one dice, once in the battle."],
+ "Synth Still":["20 credits","Toxic Vats","Weapons with the Toxin (X+) trait have their AP increased by 1."],
+ "Old Ruins":["20 credits","Scattered Debris","A model that is in a weapon's Long Range and not in cover improves its Save by 1."],
+ "Fighting Pit":["25 credits","Playing to the Crowd","A model earns 1 extra XP when its close combat attack Seriously Injures or Damages an enemy, or takes one Out of Action."]}}
 };
 /* ===== END OF RULES ===== */
 
@@ -173,18 +229,28 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const col=i=>`var(--p${i+1})`;
 
+/* ---------- Territory helpers ---------- */
+const TR=RULES.territories,nums=TR.list.map((_,i)=>i+1);
+const tname=n=>String(n).padStart(2,"0")+" "+TR.list[n-1],tinfo=n=>TR.types[TR.list[n-1]];
+let T={gangs:[],own:Array(32).fill(0)}; /* own[i] = 0 when unclaimed, or 1 + the gang's position */
+const drawn=()=>T.gangs.length>0;
+function terrSelect(){const sel=$("terr"),v=S?S.terr:+sel.value||0,opt=n=>h("option",{value:n},tname(n)),group=(label,k)=>{const a=nums.filter(n=>T.own[n-1]===k);return a.length?h("optgroup",{label},a.map(opt)):null};sel.replaceChildren(h("option",{value:0},"None"),...[drawn()?group("Unclaimed",0):h("optgroup",{label:"All territories"},nums.map(opt)),...T.gangs.map((g,i)=>group(g,i+1))].filter(Boolean));sel.value=v}
+
 /* ---------- Scenario ---------- */
 let S=null;
+const isBounty=()=>S.terr>0&&TR.list[S.terr-1]==="Bounty Den";
+const dieNot=x=>{let r;do r=die(6);while(r===x);return r};
+function fitExtra(){if(!isBounty())S.side2=[];else S.side2=S.side.map((r,i)=>S.side2[i]&&S.side2[i]!==r?S.side2[i]:dieNot(r))}
 const tacIdx=r=>(Math.floor(r/10)-1)*3+Math.floor((r%10-1)/2);
 const gname=i=>(S.names[i]||"").trim()||"Gang "+(i+1);
 function newTac(have){let r;do r=die(6)*10+die(6);while(have.some(x=>tacIdx(x)===tacIdx(r)));return r}
 function hand(n){const a=[];while(a.length<n)a.push(newTac(a));return a}
 function names(){return[...$("names").querySelectorAll("input")].map(i=>i.value)}
-function drawNames(vals=names()){$("names").replaceChildren(...Array.from({length:+$("nP").value},(_,i)=>{const inp=h("input",{maxlength:"60",placeholder:"Optional",oninput:()=>{if(S){S.names=names();show()}}});inp.value=vals[i]||"";return h("label",{},"Gang "+(i+1)+" name",inp)}))}
-function rollAll(){const n=+$("nP").value,t=+$("nT").value;S={dep:die(6),obj:die(6),crew:die(6),vis:die(6),dark:$("dark").checked,side:Array.from({length:n},()=>die(6)),tac:Array.from({length:n},()=>hand(t)),names:names()};show()}
-function fit(){drawNames();if(!S)return;const n=+$("nP").value,t=+$("nT").value;S.names=names();S.dark=$("dark").checked;S.side.length=Math.min(S.side.length,n);S.tac.length=Math.min(S.tac.length,n);while(S.side.length<n)S.side.push(die(6));while(S.tac.length<n)S.tac.push([]);S.tac.forEach(a=>{a.length=Math.min(a.length,t);while(a.length<t)a.push(newTac(a))});show()}
-function encode(){return"s="+[S.dep,S.obj,S.crew,S.vis,S.dark?1:0,S.side.join(""),S.tac.map(a=>a.join(".")).join("_")].join("-")+"&n="+S.names.map(encodeURIComponent).join(",")}
-function decode(hash){try{const m=/^#s=([1-6])-([1-6])-([1-6])-([1-6])-([01])-([1-6]{2,6})-([1-6._]+)(?:&n=(.*))?$/.exec(hash);if(!m)return null;const side=[...m[6]].map(Number),tac=m[7].split("_").map(x=>x.split(".").map(Number));const len=tac[0].length;if(tac.length!==side.length||len<1||len>5||tac.some(a=>a.length!==len||a.some(r=>!/^[1-6]{2}$/.test(r))||new Set(a.map(tacIdx)).size!==len))return null;const nm=(m[8]||"").split(",").map(x=>decodeURIComponent(x).slice(0,60));return{dep:+m[1],obj:+m[2],crew:+m[3],vis:+m[4],dark:m[5]==="1",side,tac,names:side.map((_,i)=>nm[i]||"")}}catch{return null}}
+function drawNames(vals=names()){$("names").replaceChildren(...Array.from({length:+$("nP").value},(_,i)=>{const inp=h("input",{maxlength:"60",placeholder:"Optional",list:"gangL",oninput:()=>{if(S){S.names=names();show()}}});inp.value=vals[i]||"";return h("label",{},"Gang "+(i+1)+" name",inp)}))}
+function rollAll(){const n=+$("nP").value,t=+$("nT").value;S={dep:die(6),obj:die(6),crew:die(6),vis:die(6),dark:$("dark").checked,side:Array.from({length:n},()=>die(6)),tac:Array.from({length:n},()=>hand(t)),names:names(),terr:+$("terr").value,side2:[]};show()}
+function fit(){drawNames();if(!S)return;const n=+$("nP").value,t=+$("nT").value;S.names=names();S.dark=$("dark").checked;S.terr=+$("terr").value;S.side.length=Math.min(S.side.length,n);S.tac.length=Math.min(S.tac.length,n);while(S.side.length<n)S.side.push(die(6));while(S.tac.length<n)S.tac.push([]);S.tac.forEach(a=>{a.length=Math.min(a.length,t);while(a.length<t)a.push(newTac(a))});show()}
+function encode(){return"s="+[S.dep,S.obj,S.crew,S.vis,S.dark?1:0,S.side.join(""),S.tac.map(a=>a.join(".")).join("_")].join("-")+(S.terr?"&t="+S.terr:"")+(S.side2.length?"&j="+S.side2.join(""):"")+"&n="+S.names.map(encodeURIComponent).join(",")}
+function decode(hash){try{const m=/^#s=([1-6])-([1-6])-([1-6])-([1-6])-([01])-([1-6]{2,6})-([1-6._]+)(?:&t=(\d{1,2}))?(?:&j=([1-6]{2,6}))?(?:&n=(.*))?$/.exec(hash);if(!m)return null;const side=[...m[6]].map(Number),tac=m[7].split("_").map(x=>x.split(".").map(Number));const len=tac[0].length;if(tac.length!==side.length||len<1||len>5||tac.some(a=>a.length!==len||a.some(r=>!/^[1-6]{2}$/.test(r))||new Set(a.map(tacIdx)).size!==len))return null;const terr=+(m[8]||0);if(terr>32)return null;const nm=(m[10]||"").split(",").map(x=>decodeURIComponent(x).slice(0,60));return{dep:+m[1],obj:+m[2],crew:+m[3],vis:+m[4],dark:m[5]==="1",side,tac,terr,side2:[...(m[9]||"")].map(Number),names:side.map((_,i)=>nm[i]||"")}}catch{return null}}
 function map(n){
  const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 36 36");s.setAttribute("role","img");s.setAttribute("aria-label","Deployment zones on a 36 inch table");
  const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)};
@@ -200,21 +266,54 @@ function map(n){
 }
 function line(kind,roll,name,fn,c){return h("div",{class:"top",c:c||"var(--gold)"},h("span",{class:"die"},String(roll)),h("div",{class:"name"},h("span",{class:"kind"},kind),h("h3",{},name)),h("button",{class:"noprint",onclick:fn,"aria-label":"Re-roll "+kind+": "+name},"Re-roll"))}
 function show(){
+ fitExtra();
  const R=RULES,one=(k,sk,label,by,extra)=>{const e=R[k].list[S[sk]-1];return h("section",{class:"part"},line(`${label} · p. ${R[k].page}`,S[sk],e[0],()=>{S[sk]=die(6);show()}),h("p",{},e[1]),R[k].tail?h("p",{},R[k].tail):null,extra,h("p",{class:"soft"},by))};
  const parts=[one("deployment","dep","Deployment","Rolled by the challenger."+(S.side.length>2?" The table covers two sides, so agree zones for the extra gangs.":""),map(S.dep)),one("objective","obj","Objective","Rolled by the challenger."),one("crew","crew","Crew","Rolled by the challenged player.")];
- if(S.dark){const v=R.visibility.list[S.vis-1];parts.push(h("section",{class:"part"},line("Visibility · p. "+R.visibility.page,S.vis,v[0],()=>{S.vis=die(6);show()}),h("p",{},`Models can't see targets more than ${v[1]}" away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9"; these don't stack.`)))}
- parts.push(h("section",{class:"part"},h("p",{class:"soft",style:"margin:0 0 12px"},`Side jobs, p. ${R.side.page}. Gang tactics, p. ${R.tactics.page}. Each tactic works once per battle.`),h("div",{class:"gangs"},S.side.map((r,i)=>{const j=R.side.list[r-1];return h("div",{class:"gang",c:col(i)},h("h3",{},gname(i)),h("div",{class:"item"},line("Side job",r,j[0],()=>{S.side[i]=die(6);show()},col(i)),h("p",{},j[1])),S.tac[i].map((t,k)=>{const e=R.tactics.list[tacIdx(t)];return h("div",{class:"item"},line("Gang tactic",t,e[0],()=>{S.tac[i][k]=newTac(S.tac[i].filter((_,q)=>q!==k));show()},col(i)),h("p",{},h("strong",{},"When: "),e[1]+"."),h("p",{},e[2]))}))}))));
+ if(S.terr){const e=tinfo(S.terr);parts.unshift(h("section",{class:"part stake"},h("div",{class:"top"},h("span",{class:"die"},String(S.terr).padStart(2,"0")),h("div",{class:"name"},h("span",{class:"kind"},`Territory at stake · p. ${TR.page}`),h("h3",{},TR.list[S.terr-1]))),h("p",{},h("strong",{},e[1]+": "),e[2]),h("p",{},h("strong",{},"Applies to: "),S.names.map((_,i)=>gname(i)).join(" and ")+"."),h("p",{class:"soft"},"Boon for the gang that holds it: "+e[0]+".")))}
+ const tt=S.terr?TR.list[S.terr-1]:"",visNote=tt==="Generatorium"?"Power Glow cancels this: the Generatorium at stake means the Visibility rule has no effect.":tt==="Mine Workings"?"Mine Dust Clouds also sets Visibility (18\"). The rules don't say which applies, so agree it before the battle.":null;
+ if(S.dark){const v=R.visibility.list[S.vis-1];parts.push(h("section",{class:"part"},line("Visibility · p. "+R.visibility.page,S.vis,v[0],()=>{S.vis=die(6);show()}),h("p",{},`Models can't see targets more than ${v[1]}" away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9"; these don't stack.`),visNote?h("p",{},h("strong",{},visNote)):null))}
+ parts.push(h("section",{class:"part"},h("p",{class:"soft",style:"margin:0 0 12px"},`Side jobs, p. ${R.side.page}. Gang tactics, p. ${R.tactics.page}. Each tactic works once per battle.`),h("div",{class:"gangs"},S.side.map((r,i)=>{const j=R.side.list[r-1];return h("div",{class:"gang",c:col(i)},h("h3",{},gname(i)),h("div",{class:"item"},line("Side job",r,j[0],()=>{S.side[i]=S.side2.length?dieNot(S.side2[i]):die(6);show()},col(i)),h("p",{},j[1])),S.side2.length?h("div",{class:"item"},line("Extra side job from the Bounty Den",S.side2[i],R.side.list[S.side2[i]-1][0],()=>{S.side2[i]=dieNot(r);show()},col(i)),h("p",{},R.side.list[S.side2[i]-1][1])):null,S.tac[i].map((t,k)=>{const e=R.tactics.list[tacIdx(t)];return h("div",{class:"item"},line("Gang tactic",t,e[0],()=>{S.tac[i][k]=newTac(S.tac[i].filter((_,q)=>q!==k));show()},col(i)),h("p",{},h("strong",{},"When: "),e[1]+"."),h("p",{},e[2]))}))}))));
  $("brief").replaceChildren(...parts);$("brief").hidden=$("share").hidden=false;store("ss-scenario-v1",encode())
 }
-function asText(){const R=RULES,o=["**Sundered Steps battle**",S.names.map((_,i)=>gname(i)).join(" vs "),`Deployment: ${R.deployment.list[S.dep-1][0]} (${S.dep})`,`Objective: ${R.objective.list[S.obj-1][0]} (${S.obj})`,`Crew: ${R.crew.list[S.crew-1][0]} (${S.crew})`];if(S.dark)o.push(`Visibility: ${R.visibility.list[S.vis-1][0]}, ${R.visibility.list[S.vis-1][1]}"`);S.side.forEach((r,i)=>o.push(`${gname(i)}: ${R.side.list[r-1][0]}; tactics ${S.tac[i].map(t=>R.tactics.list[tacIdx(t)][0]).join(", ")}`));return o.join("\n")}
+function asText(){const R=RULES,o=["**Sundered Steps battle**",S.names.map((_,i)=>gname(i)).join(" vs "),`Deployment: ${R.deployment.list[S.dep-1][0]} (${S.dep})`,`Objective: ${R.objective.list[S.obj-1][0]} (${S.obj})`,`Crew: ${R.crew.list[S.crew-1][0]} (${S.crew})`];if(S.terr){const e=tinfo(S.terr);o.splice(2,0,`Territory at stake: ${tname(S.terr)}`,`Applies to all gangs: ${e[1]}. ${e[2].replace(" Both are rolled below.","")}`)}if(S.dark){const tt=S.terr?TR.list[S.terr-1]:"";if(tt==="Generatorium")o.push("Visibility: cancelled by Power Glow (Generatorium).");else{if(tt==="Mine Workings")o.push("Mine Dust Clouds: Visibility (18\"). Agree which visibility rule applies before the battle.");o.push(`Visibility rolled: ${R.visibility.list[S.vis-1][0]}, ${R.visibility.list[S.vis-1][1]}"`)}}S.side.forEach((r,i)=>o.push(`${gname(i)}: ${R.side.list[r-1][0]}${S.side2.length?" and "+R.side.list[S.side2[i]-1][0]:""}; tactics ${S.tac[i].map(t=>R.tactics.list[tacIdx(t)][0]).join(", ")}`));return o.join("\n")}
 async function copy(t,out,ok){try{await navigator.clipboard.writeText(t);out.textContent=ok}catch{const a=h("textarea",{readonly:"",rows:"6",style:"width:100%","aria-label":"Text to copy"});a.value=t;out.replaceChildren("Copy this text: ",a);a.select()}}
 const link=()=>location.href.split("#")[0]+"#"+encode();
 $("go").onclick=()=>{rollAll();$("brief").scrollIntoView({block:"start"})};
-$("nP").onchange=$("nT").onchange=$("dark").onchange=fit;
+$("nP").onchange=$("nT").onchange=$("dark").onchange=$("terr").onchange=fit;
 $("cpT").onclick=()=>copy(asText()+"\n"+link(),$("msg"),"Copied. Paste it into Discord.");
 $("cpL").onclick=()=>copy(link(),$("msg"),"Link copied. It opens this exact scenario.");
 $("prt").onclick=()=>window.print();
-function open(s){S=s;$("nP").value=s.side.length;$("nT").value=s.tac[0].length;$("dark").checked=s.dark;drawNames(s.names);show()}
+function open(s){S=s;$("nP").value=s.side.length;$("nT").value=s.tac[0].length;$("dark").checked=s.dark;terrSelect();drawNames(s.names);show()}
+
+/* ---------- Territory draw ---------- */
+let prevT=null;
+const clone=x=>JSON.parse(JSON.stringify(x)),free=()=>nums.filter(n=>!T.own[n-1]),tsay=t=>{$("tMsg").textContent=t};
+const encT=()=>"d="+T.own.map(x=>x.toString(36)).join("")+"&n="+T.gangs.map(encodeURIComponent).join(",");
+function decT(hash){try{const m=/^#d=([0-9a-w]{32})&n=(.+)$/.exec(hash);if(!m)return null;const gangs=m[2].split(",").map(x=>decodeURIComponent(x).slice(0,60)),own=[...m[1]].map(c=>parseInt(c,36));return gangs.length>32||own.some(x=>x>gangs.length)?null:{gangs,own}}catch{return null}}
+function change(fn){const before=clone(T);if(fn()===false)return;prevT=before;store("ss-territories-v1",encT());if(/^#d=/.test(location.hash))history.replaceState(null,"","#territories");showT()}
+function take(g){const f=free();if(!f.length)return 0;const n=f[die(f.length)-1];T.own[n-1]=g;return n}
+function showT(){
+ $("tSetup").hidden=drawn();$("tOut").hidden=!drawn();$("tUndo").disabled=!prevT;
+ $("gangL").replaceChildren(...T.gangs.map(g=>h("option",{value:g})));terrSelect();if(!drawn())return;
+ $("held").replaceChildren(...T.gangs.map((g,i)=>{const inp=h("input",{maxlength:"60","aria-label":"Gang name",onchange:()=>change(()=>{T.gangs[i]=inp.value.trim()||g})});inp.value=g;
+  return h("section",{},inp,h("div",{class:"item"},h("h3",{},"Settlement"),h("p",{class:"soft"},TR.settlement+". Can't be lost or staked.")),nums.filter(n=>T.own[n-1]===i+1).map(n=>h("div",{class:"item"},line("Territory",String(n).padStart(2,"0"),TR.list[n-1],()=>change(()=>{const f=free();if(!f.length){tsay("There are no unclaimed territories to swap with.");return false}take(i+1);T.own[n-1]=0;tsay(g+" re-rolled "+tname(n)+".")})),h("p",{class:"soft"},tinfo(n)[0]+"."))),h("p",{class:"noprint",style:"margin-top:12px"},h("button",{onclick:()=>change(()=>{const n=take(i+1);tsay(n?g+" drew "+tname(n)+".":"All 32 territories are claimed.");return n>0})},"Draw another")))}));
+ $("owners").replaceChildren(h("tr",{},["No.","Territory","Battlefield effect","Owner"].map(t=>h("th",{},t))),...nums.map(n=>{const sel=h("select",{"aria-label":"Owner of "+tname(n),onchange:()=>change(()=>{T.own[n-1]=+sel.value;tsay(tname(n)+(+sel.value?" now belongs to "+T.gangs[sel.value-1]:" is unclaimed")+".")})},h("option",{value:0},"Unclaimed"),T.gangs.map((g,i)=>h("option",{value:i+1},g)));sel.value=T.own[n-1];return h("tr",{},h("td",{},String(n).padStart(2,"0")),h("td",{},TR.list[n-1]),h("td",{},tinfo(n)[1]),h("td",{},sel))}))
+}
+$("tGo").onclick=()=>{const g=[...new Set($("tNames").value.split("\n").map(x=>x.trim().slice(0,60)).filter(Boolean))],each=+$("tEach").value;
+ if(!g.length)return tsay("Add at least one gang first.");
+ if(g.length*each>32)return tsay(`${g.length} gangs with ${each} each needs ${g.length*each} territories, and there are only 32.`);
+ change(()=>{T={gangs:g,own:Array(32).fill(0)};for(let k=0;k<each;k++)g.forEach((_,i)=>take(i+1));tsay(`Drawn. ${free().length} territories are left unclaimed.`)})};
+$("tFill").onclick=async()=>{if(!window.SS)return tsay("Gang names load only on the campaign website. Type them in here.");$("tFill").disabled=true;tsay("Loading gangs…");
+ try{const r=await SS.campaign(true),g=SS.arr(r.data.members).flatMap(m=>{const a=SS.arr(m.gangs).map(x=>x.name||x.gang_name).filter(Boolean),u=m.user_info?.username;return a.length?a:u?[u+" (no gang yet)"]:[]});$("tNames").value=g.join("\n");tsay(`Loaded ${g.length} from Munda Manager${r.stale?" (saved copy)":""}. Delete anyone who isn't playing.`)}
+ catch{tsay("Couldn't reach Munda Manager. Type the names in or try again.")}finally{$("tFill").disabled=false}};
+$("tLate").onsubmit=e=>{e.preventDefault();const g=$("tLateName").value.trim();if(!g)return tsay("Type the gang's name first.");if(T.gangs.includes(g))return tsay(g+" is already in the draw.");if(!free().length)return tsay("All 32 territories are claimed.");change(()=>{T.gangs.push(g);tsay(g+" drew "+tname(take(T.gangs.length))+".")});$("tLateName").value=""};
+$("tUndo").onclick=()=>{if(!prevT)return;T=prevT;prevT=null;store("ss-territories-v1",drawn()?encT():"");showT();tsay("Undone.")};
+$("tClear").onclick=()=>{$("tNames").value=T.gangs.join("\n");change(()=>{T={gangs:[],own:Array(32).fill(0)};tsay("")});store("ss-territories-v1","");$("tMsg").replaceChildren("Draw cleared. ",h("button",{onclick:()=>$("tUndo").onclick()},"Undo"))};
+const linkT=()=>location.href.split("#")[0]+"#"+encT();
+$("tCopy").onclick=()=>copy(["**Sundered Steps territories**",...T.gangs.map((g,i)=>g+": "+["Settlement",...nums.filter(n=>T.own[n-1]===i+1).map(tname)].join(", ")),"Unclaimed: "+(free().map(tname).join(", ")||"none")].join("\n"),$("tMsg"),"Copied. Paste it into Discord.");
+$("tLink").onclick=()=>copy(linkT(),$("tMsg"),"Link copied. It opens this exact draw.");
+$("tPrint").onclick=()=>window.print();
+$("terrL").replaceChildren(...nums.map(n=>h("option",{value:tname(n)})));
 
 /* ---------- Walkthrough ---------- */
 const fresh=()=>({part:0,at:[0,0],done:{},f:{}});
@@ -236,7 +335,7 @@ const PARTS=[{t:"After every battle",pg:"86–87",s:[
  ["Clean house",()=>[p("Delete dead fighters and destroyed vehicles from the roster."),ul("If you had a model on the table at the end, a dead fighter's equipment goes to your Stash. If not, it is lost.","You can also retire models now. Whether their equipment is kept depends on their type."),MM()]],
  ["Report results",()=>{const out=h("p",{class:"msg",role:"status"}),win=h("select",{onchange:()=>{P.f.win=win.value;saveP()}});
   sync=()=>{const v=[["draw","Draw"],["a",P.f.a||"Gang 1"],["b",P.f.b||"Gang 2"]];win.replaceChildren(...v.map(([x,t])=>h("option",{value:x},t)));win.value=P.f.win||"draw"};sync();
-  return[p("Send this to the Arbiter so the campaign can be updated."),h("div",{class:"setup"},field("a","Gang 1","text",{maxlength:"60"}),field("b","Gang 2","text",{maxlength:"60"}),h("label",{},"Winner",win),field("terr","Territory won","text",{maxlength:"80",placeholder:"None"}),field("ka","Enemies gang 1 took Out","number",{min:"0"}),field("kb","Enemies gang 2 took Out","number",{min:"0"})),h("button",{class:"main",onclick:()=>{const a=P.f.a||"Gang 1",b=P.f.b||"Gang 2",w=P.f.win;copy(`**Battle result**\n${a} vs ${b}\nWinner: ${w==="a"?a:w==="b"?b:"Draw"}\nTerritory won: ${P.f.terr||"None"}\nTaken Out of Action: ${a} ${num("ka")}, ${b} ${num("kb")}`,out,"Copied. Paste it into Discord.")}},"Copy for Discord"),out]}]]},
+  return[p("Send this to the Arbiter so the campaign can be updated."),h("div",{class:"setup"},field("a","Gang 1","text",{maxlength:"60"}),field("b","Gang 2","text",{maxlength:"60"}),h("label",{},"Winner",win),field("terr","Territory won","text",{maxlength:"80",placeholder:"None",list:"terrL"}),field("ka","Enemies gang 1 took Out","number",{min:"0"}),field("kb","Enemies gang 2 took Out","number",{min:"0"})),h("button",{class:"main",onclick:()=>{const a=P.f.a||"Gang 1",b=P.f.b||"Gang 2",w=P.f.win;copy(`**Battle result**\n${a} vs ${b}\nWinner: ${w==="a"?a:w==="b"?b:"Draw"}\nTerritory won: ${P.f.terr||"None"}\nTaken Out of Action: ${a} ${num("ka")}, ${b} ${num("kb")}`,out,"Copied. Paste it into Discord.")}},"Copy for Discord"),out]}]]},
 {t:"End of a cycle",pg:"88–93",s:[
  ["Post-cycle actions",()=>{const boost=h("select",{},[0,1,2,3,4,5].map(n=>h("option",{value:n},n?`+${n} (${n*50} credits)`:"None")));
   return[p("Each model can take one action, in any order you like. Models in Recovery or with a Critical Injury or Critical Damage can't act."),H("Leaders and Champions"),ul("Medical Escort: take a Critically Injured fighter to the Doc for 30 credits. If nobody pays, they die.","Fit Bionics: pay 50 credits for each Lasting Injury removed from another fighter. Critical Injuries don't qualify. That fighter can't act, and can't also get a Medical Escort.","Develop Tactics: add a new gang tactic to your roster.","Visit Trading Post: lets the gang buy there in Update Roster."),H("Everyone else"),ul("Train: any model gains 2 XP.",`Work Territory: Leaders, Champions, Gangers and Prospects earn ${RULES.workPay} credits each, up to ${RULES.maxWorkers} fighters.`,"Visit Chop Shop: a vehicle removes Lasting Damage, including Critical Damage, for 50 credits each."),H("Medical Escort roll"),p("Resolve this, bionics and the chop shop at the start of Update Roster."),roller("Roll Medical Escort (D6)",()=>{const r=die(6),t=r+(+boost.value);const b=+boost.value?` (rolled ${r}, +${boost.value})`:"";if(t===1)return[t,"Complications. The fighter dies."];if(t<4){const q=die(6);return[t,`Stabilised${b}. Second die is ${q}: apply Lasting Injury result 5${q} from the rulebook.`]}return[t,`Full recovery${b}. The fighter goes into Recovery with no lasting effect.`]},h("label",{style:"margin-bottom:12px"},"Better supplies, paid before rolling",boost))]}],
@@ -260,10 +359,10 @@ const part=x=>{P.part=x;saveP();walk()};
 $("tabA").onclick=()=>part(0);$("tabB").onclick=()=>part(1);
 let arm=0;$("reset").onclick=e=>{if(!arm){e.target.textContent="Tap again to clear all ticks";arm=setTimeout(()=>{arm=0;$("reset").textContent="Start over"},4000);return}clearTimeout(arm);arm=0;e.target.textContent="Start over";const x=P.part;P=fresh();P.part=x;saveP();walk()};
 
-function view(v){$("viewS").hidden=v!=="s";$("viewP").hidden=v!=="p";$("navS").setAttribute("aria-current",v==="s");$("navP").setAttribute("aria-current",v==="p")}
-$("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("navP").onclick=()=>{view("p");history.replaceState(null,"","#post-battle")};
-function route(){const s=decode(location.hash);if(s)open(s);view(location.hash==="#post-battle"?"p":"s")}
-drawNames();walk();const old=decode("#"+(load("ss-scenario-v1")||""));if(old)open(old);route();addEventListener("hashchange",route);
+function view(v){$("viewT").hidden=v!=="t";$("navT").setAttribute("aria-current",v==="t");$("viewS").hidden=v!=="s";$("viewP").hidden=v!=="p";$("navS").setAttribute("aria-current",v==="s");$("navP").setAttribute("aria-current",v==="p")}
+$("navT").onclick=()=>{view("t");if(!/^#d=/.test(location.hash))history.replaceState(null,"","#territories")};$("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("navP").onclick=()=>{view("p");history.replaceState(null,"","#post-battle")};
+function route(){const s=decode(location.hash),t=decT(location.hash);if(s)open(s);if(t){T=t;prevT=null;showT();tsay("This draw came from a shared link. Changing it here replaces any draw saved on this device.")}view(t||location.hash==="#territories"?"t":location.hash==="#post-battle"?"p":"s")}
+const oldT=decT("#"+(load("ss-territories-v1")||""));if(oldT)T=oldT;showT();drawNames();walk();const old=decode("#"+(load("ss-scenario-v1")||""));if(old)open(old);route();addEventListener("hashchange",route);
 </script>
 </body>
 </html>
