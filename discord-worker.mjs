@@ -17,7 +17,7 @@ export default {async fetch(request,env){
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   const webhook=webhookURL(env.DISCORD_WEBHOOK_URL);
   const configured=Boolean(webhook&&typeof env.CAMPAIGN_ACCESS_CODE==="string"&&env.CAMPAIGN_ACCESS_CODE.length>=7);
-  if(request.method==="GET"&&(url.pathname==="/"||url.pathname==="/health"))return json({service:"Sundered Steps loot",version:"5.2",ready:configured,pools:{5:pools[5].length,6:pools[6].length}});
+  if(request.method==="GET"&&(url.pathname==="/"||url.pathname==="/health"))return json({service:"Sundered Steps loot",version:"5.3",ready:configured,pools:{5:pools[5].length,6:pools[6].length}});
   if(request.method!=="POST"||url.pathname!=="/roll")return json({error:"Not found"},404);
   if(!configured)return json({error:"Roll service is not configured. Contact the Arbiter."},503);
   if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"JSON required"},415);
