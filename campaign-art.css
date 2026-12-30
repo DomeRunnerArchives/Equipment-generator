@@ -1,0 +1,116 @@
+/* The Sundered Steps: shared illustrated campaign theme.
+   All atmospheric images are the campaign's existing original illustrations. */
+:root{
+ --art-megadome:url("./art/megadome.webp");
+ --art-spillway:url("./art/spillway.webp");
+ --art-market:url("./art/market.webp");
+ --art-plateau:url("./art/plateau.webp");
+ --art-fortress:url("./art/fortress.webp");
+ --art-citadel:url("./art/citadel.webp");
+ --art-foundry:url("./art/foundry.webp");
+ --campaign-gold:#dbb56b;--campaign-paper:#efede4;--campaign-edge:#6b715d;
+ --campaign-panel:linear-gradient(155deg,#1b2524f5,#151d1cf5);
+ --campaign-shadow:0 5px 20px #0008;
+}
+@media screen {
+ html[data-campaign-page=standings]{--scene:var(--art-spillway);--hero:var(--art-megadome);--hero-pos:center 49%}
+ html[data-campaign-page=gangs]{--scene:var(--art-market);--hero:var(--art-citadel);--hero-pos:center 43%}
+ html[data-campaign-page=battle]{--scene:var(--art-plateau);--hero:var(--art-foundry);--hero-pos:center 50%}
+ html[data-campaign-page=battle]:has(#viewP:not([hidden])){--scene:var(--art-spillway);--hero:var(--art-fortress);--hero-pos:center 48%}
+ html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded){
+  min-height:100vh;position:relative;isolation:isolate;background:#101a19;color:var(--campaign-paper)
+ }
+ html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded)::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(90deg,rgba(8,14,14,.50),rgba(8,14,14,.82) 29%,rgba(8,14,14,.87) 69%,rgba(8,14,14,.54)),var(--scene);
+  background-size:cover;background-position:center 42%
+ }
+ html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded)>main{
+  max-width:1120px;padding:26px 28px 48px;
+ }
+ html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded) main>header{
+  position:relative;min-height:228px;padding:28px 30px 25px;display:flex;flex-direction:column;justify-content:flex-end;
+  border:1px solid #76806a;border-top:7px solid #be9a54;border-radius:3px;overflow:hidden;
+  background-image:linear-gradient(90deg,rgba(8,16,12,.96) 0%,rgba(8,16,12,.58) 42%,rgba(8,16,12,.10) 100%),linear-gradient(0deg,#0c1511 0%,transparent 78%),var(--hero);
+  background-size:cover;background-position:var(--hero-pos);box-shadow:0 8px 25px #0009
+ }
+ html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded) main>header h1{
+  color:#f3efe4;font-family:Impact,"Arial Narrow",system-ui,sans-serif;font-weight:750;font-size:clamp(29px,5.4vw,58px);line-height:1.04;letter-spacing:.065em;text-transform:uppercase;margin:9px 0;text-shadow:0 3px 12px #000
+ }
+ html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded) main>header p{font-size:1.06rem;color:#ece2c9;margin:3px 0}
+ /* Photo navigation: one continuous visual language, a clear active state. */
+ .campaign-nav,.generator-switch{gap:8px;align-items:stretch}
+ .campaign-nav :is(a,button),.generator-switch a{
+  --nav-art:var(--art-megadome);
+  position:relative;min-height:66px;min-width:0;flex:1 1 144px;margin:0;padding:12px 13px;
+  display:flex;justify-content:center;align-items:center;border:1px solid #67715d;border-radius:4px;
+  background-color:#202824;background-image:linear-gradient(0deg,rgba(9,16,15,.89) 0%,rgba(10,17,15,.44) 100%),var(--nav-art);
+  background-size:cover;background-position:center 48%;color:#f1e3c3;line-height:1.2;text-align:center;
+  font-size:.91rem;font-weight:750;text-decoration:none;text-shadow:0 1px 5px #000;box-shadow:0 3px 8px #0008;
+ }
+ .campaign-nav a[href="./index.html"]{--nav-art:var(--art-megadome)}
+ .campaign-nav a[href="./gangs.html"]{--nav-art:var(--art-market)}
+ .campaign-nav a[href*="#scenario"],.campaign-nav #navS{--nav-art:var(--art-plateau)}
+ .campaign-nav a[href*="#post-battle"],.campaign-nav #navP{--nav-art:var(--art-fortress)}
+ .campaign-nav a[href="./loot.html"]{--nav-art:var(--art-foundry)}
+ .generator-switch #choose-loot{--nav-art:var(--art-foundry)}
+ .generator-switch #choose-territories{--nav-art:var(--art-spillway)}
+ .campaign-nav :is(a,button)[aria-current="page"],.campaign-nav :is(a,button)[aria-current="true"],.generator-switch a[aria-current="page"]{
+  background-color:#262c20;background-image:linear-gradient(0deg,rgba(14,20,14,.84),rgba(14,20,14,.36)),var(--nav-art);
+  background-size:cover;background-position:center 48%;border:2px solid #dbb56b;border-bottom:4px solid #dbb56b;
+  color:#fff2cc;box-shadow:0 0 0 1px #0e1511,0 4px 12px #000a;
+ }
+ .campaign-nav :is(a,button):hover,.generator-switch a:hover{border-color:#f1d49a;color:#fff4d4}
+ .campaign-nav :is(a,button):focus-visible,.generator-switch a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+ .generator-switch a{min-height:61px;flex:1 1 140px}
+ /* Opaque working panels preserve long-form readability on illustrated pages. */
+ html[data-campaign-page]:not([data-campaign-page=loot]) :is(.panel,.brief,.step,#tSetup,#viewT>section){
+  background:var(--campaign-panel);border:1px solid #545e50;border-radius:4px;box-shadow:var(--campaign-shadow)
+ }
+ html[data-campaign-page]:not([data-campaign-page=loot]) .panel{border-top:3px solid #bc9a55}
+ html[data-campaign-page]:not([data-campaign-page=loot]) :is(.stat,.territory,.gang-card,.fighter,.roll,.weapon){background:#172220;border-color:#4b5a50}
+ html[data-campaign-page]:not([data-campaign-page=loot]) .stat strong{color:#f1dfb8}
+ html[data-campaign-page]:not([data-campaign-page=loot]) h2{color:#f2dfb2}
+ html[data-campaign-page]:not([data-campaign-page=loot]) :is(button.primary,button.main,.btn.primary){
+  background:#d6b16b;color:#181a14;border:1px solid #e6c88b;border-bottom-color:#927444;border-radius:3px
+ }
+ html[data-campaign-page]:not([data-campaign-page=loot]) :is(input,textarea,select){background:#0d1515;border:1px solid #687565;color:#f4f0e5}
+ html[data-campaign-page]:not([data-campaign-page=loot]) :is(.noprint>.status,.row>.status,.footer){background:#101a19d9;padding:6px 10px;border-radius:4px}
+ html[data-campaign-page=battle] #viewS>.noprint,html[data-campaign-page=battle] #viewP>.row{
+  border:1px solid #545e50;border-top:3px solid #bc9a55;background:var(--campaign-panel);border-radius:4px;padding:16px;box-shadow:var(--campaign-shadow)
+ }
+ html[data-campaign-page=battle] #viewS #share.noprint{border:0;padding:0;background:none;box-shadow:none}
+ html[data-campaign-page=battle] .steps{border:1px solid #545e50;background:#182321eb;padding:6px;border-radius:4px}
+ html[data-campaign-page=battle] .part h3{color:#f3eddf}
+ html[data-campaign-page=battle] .stake{background:linear-gradient(115deg,#26352d,#17201d)}
+ /* Neutral and House generators share the Salvage terminal's illustrated cards. */
+ body.embedded{background:transparent!important}
+ body.embedded::before{display:none!important}
+ body.embedded main{max-width:none!important;padding:4px 0 16px!important}
+ #viewT>h2:first-child{
+  min-height:142px;display:flex;align-items:flex-end;padding:16px 19px;
+  border:1px solid #76806a;border-top:5px solid #be9a54;border-radius:4px;
+  background-image:linear-gradient(90deg,#0a130fed 0%,#0a130f80 65%,#0a130f28),linear-gradient(0deg,#0c1511,transparent 90%),var(--art-spillway);
+  background-size:cover;background-position:center 48%;color:#fff0ce;font-size:clamp(1.45rem,3.4vw,2rem);text-shadow:0 2px 7px #000;margin:0 0 12px
+ }
+ #viewT #tSetup{border-top:3px solid #bc9a55}
+ #viewT .house-roller{overflow:hidden;padding:14px;background:var(--campaign-panel);border:1px solid #68705f;border-top:3px solid var(--house-accent,#bc9a55);box-shadow:var(--campaign-shadow)}
+ #viewT .house-roller[data-house=E]{--card-art:var(--art-market);--house-accent:#c391d6;--card-pos:center 48%}
+ #viewT .house-roller[data-house=O]{--card-art:var(--art-foundry);--house-accent:#bc9a55;--card-pos:center 52%}
+ #viewT .house-roller[data-house=G]{--card-art:var(--art-fortress);--house-accent:#cc8260;--card-pos:center 54%}
+ #viewT .house-roller::before{content:"";display:block;height:116px;margin:-14px -14px 12px;border-bottom:1px solid #67715a;background-image:linear-gradient(0deg,#151f1cee,transparent 75%),var(--card-art);background-size:cover;background-position:var(--card-pos)}
+ #viewT .house-roller h3{color:#f1dfb8;font-size:1.2rem;margin-bottom:8px}
+ #viewT .house-roller p{margin-top:7px}
+ #viewT .house-roller details{border-top:1px solid #4a5548;padding-top:8px}
+ #viewT .held>section:not(.house-roller){background:var(--campaign-panel);box-shadow:0 3px 12px #0006}
+ #viewT #owners{background:#13201ed9}
+ @media(max-width:700px){
+  html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded)>main{padding:12px 12px 36px}
+  html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded) main>header{min-height:176px;padding:20px;background-position:55% center}
+  html[data-campaign-page]:not([data-campaign-page=loot]) body:not(.embedded)::before{background-position:center}
+  .campaign-nav :is(a,button),.generator-switch a{min-height:54px;flex:1 1 138px;padding:9px 10px}
+  #viewT>h2:first-child{min-height:112px}
+  #viewT .house-roller::before{height:108px}
+ }
+ @media(prefers-reduced-motion:reduce){.campaign-nav :is(a,button),.generator-switch a{transition:none}}
+}
