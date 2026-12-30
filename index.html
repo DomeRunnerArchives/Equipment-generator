@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sundered Steps | Campaign standings</title><link rel="stylesheet" href="./campaign.css"><script defer src="./campaign-api.js"></script><script defer src="./standings.js?v=2"></script></head>
 <body><main><header><h1>THE SUNDERED STEPS</h1><p>Campaign standings</p></header>
-<nav class="campaign-nav" aria-label="Campaign tools"><a href="./index.html" aria-current="page">Standings</a><a href="./gangs.html">Gangs</a><a href="./campaign-tools.html#scenario">Scenario generator</a><a href="./campaign-tools.html#post-battle">Post-battle walkthrough</a><a href="./loot.html">Loot rollers</a></nav>
+<nav class="campaign-nav" aria-label="Campaign tools"><a href="./index.html" aria-current="page">Standings</a><a href="./gangs.html">Gangs</a><a href="./campaign-tools.html#territories">Territory draw</a><a href="./campaign-tools.html#scenario">Scenario generator</a><a href="./campaign-tools.html#post-battle">Post-battle walkthrough</a><a href="./loot.html">Loot rollers</a></nav>
 <div class="row between noprint"><p class="status" id="freshness" role="status">Loading campaign…</p><button id="refresh">Refresh</button></div>
 <div id="content" hidden><section class="panel"><h2 id="campaign-title">The Sundered Steps</h2><div id="summary"></div></section>
 <section class="panel standings"><h2>Gang standings</h2><p class="muted">Ranked by territories held, then reputation, then gang rating. Tied gangs share a place.</p><div class="row mobile-sort"><label class="control">Sort by<select id="sort-select"></select></label><button id="sort-dir">Ascending ↑</button></div><div class="table-wrap" id="standings-table"></div></section>
