@@ -30,10 +30,10 @@ export default {async fetch(request,env){
   const receipt=["Sundered Steps","Loot crate "+number,gang,name+" ("+cost+" credits)",category,source,note,stamp,"Roll "+id,"Salvage v5"].filter(Boolean).join(" | ");
   const message={allowed_mentions:{parse:[]},embeds:[{title:"LOOT RECOVERY CONFIRMED",color:0xc5a05b,fields:[{name:"Gang",value:md(gang),inline:true},{name:"Loot crate",value:String(number),inline:true},{name:"Item",value:md(name),inline:false},{name:"Value",value:String(cost)+" credits",inline:true},{name:"Source",value:md(source).slice(0,1024),inline:false},...(category?[{name:"Category",value:category,inline:true}]:[]),...(note?[{name:"Notes",value:md(note).slice(0,1024),inline:false}]:[])],timestamp:stamp,footer:{text:"Roll "+id+" • Salvage v5"}}]};
   try{
-    const response=await fetch(webhook,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(message),redirect:"error"});
-    if(!response.ok)return json({error:"Discord did not confirm the roll. Contact the Arbiter before trying again.",rollId:id},502);
-    const post=await response.json();
+    const response=await fetch(webhook.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(message),redirect:"error"});
+    if(!response.ok)return json({error:"Discord rejected or could not accept the roll (HTTP "+response.status+"). Contact the Arbiter before trying again.",rollId:id},502);
+    let post;try{post=await response.json()}catch{return json({error:"Discord returned HTTP "+response.status+" without a readable receipt. Check the channel with the Arbiter before trying again.",rollId:id},502)}
     if(!post?.id)return json({error:"Discord confirmation was incomplete. Contact the Arbiter before trying again.",rollId:id},502);
     return json({id,stamp,gang,number,name,cost,source,note,category,receipt,discordMessageId:post.id});
-  }catch{return json({error:"Discord confirmation failed. Contact the Arbiter before trying again.",rollId:id},502)}
+  }catch{return json({error:"The Worker could not complete its outbound Discord request. Check the channel with the Arbiter before trying again.",rollId:id},502)}
 }};
