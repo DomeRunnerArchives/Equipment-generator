@@ -1,0 +1,105 @@
+import cards from './cards.mjs';
+const campaign='75d5d270-b428-4bc1-9811-57bc93a08ca3';
+const fail=(message,status=400)=>{throw Object.assign(Error(message),{http:status})};
+async function mm(path){
+ const r=await fetch('https://www.mundamanager.com/api/'+path+'/data',{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+ if(!r.ok)fail('Munda Manager unavailable. Retry later.',503);
+ return r.json();
+}
+async function gangs(){
+ const data=await mm('campaigns/'+campaign);
+ return data.members.flatMap(m=>m.gangs||[]);
+}
+export async function validateReport(db,report){
+ const known=await db.prepare('SELECT gang_name FROM tactic_decks LIMIT 1').first();
+ if(!known)return;
+ const list=await gangs();
+ const pair=report.gangs.map(x=>list.find(g=>g.name.trim().toLowerCase()===x.name.trim().toLowerCase()));
+ for(const [i,g] of pair.entries()){
+  if(!g)continue;
+  const deck=await db.prepare('SELECT initialized_at FROM tactic_decks WHERE gang_id=?').bind(g.id).first();
+  if(!deck?.initialized_at)continue;
+  const owned=await db.prepare('SELECT name FROM tactic_owned JOIN tactic_catalog USING(tactic_id) WHERE gang_id=?').bind(g.id).all();
+  if(report.gangs[i].tactics.some(name=>!owned.results.some(x=>x.name===name)))return 'Select only recorded tactics for '+g.name;
+  if(pair[1-i]&&report.gangs[i].tactics.length>allowance(g,pair[1-i]))return 'Too many tactics for '+g.name;
+ }
+}
+const allowance=(g,enemy)=>1+Math.max(0,Math.floor((Number(enemy.rating)-Number(g.rating))/200)||0);
+export async function tactics(req,env,{json,webhookURL,equalCode,randomIndex}){
+ const db=env.TACTICS_DB,hook=webhookURL(env.TACTICS_WEBHOOK_URL);
+ try{
+ const ready=!!(db&&hook&&env.CAMPAIGN_ACCESS_CODE?.length>=7&&[env.DISCORD_WEBHOOK_URL,env.BATTLE_REPORT_WEBHOOK_URL].every(v=>webhookURL(v)?.pathname!==hook.pathname));
+ if(req.method==='GET'&&new URL(req.url).pathname==='/tactics/health'){
+ const tables=db?await db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name LIKE 'tactic_%'").first():null;
+ return json({ready:ready&&tables?.n===6,cards:cards.length,tables:tables?.n||0});
+ }
+ if(!ready)return json({error:'Deck service is not configured'},503);
+ if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))fail('POST JSON required');
+ const raw=await req.text();if(raw.length>4096)fail('Request too large');
+ let b;try{b=JSON.parse(raw)}catch{fail('Invalid request')}
+ if(typeof b?.code!=='string'||b.code.length>256||!await equalCode(b.code,env.CAMPAIGN_ACCESS_CODE))fail('Invalid campaign code',401);
+ const {id,action,cycle}=b;
+ const list=await gangs(),g=list.find(x=>x.id===id);
+ if(!g)fail('Choose a campaign gang');
+ const house=['Escher','Orlock','Goliath'].find(h=>g.type?.toLowerCase().includes(h.toLowerCase()))||'General';
+ const q=(sql,...args)=>args.length?db.prepare(sql).bind(...args):db.prepare(sql);
+ const state=async()=>{
+ const [d,o,e]=await db.batch([q('SELECT initialized_at FROM tactic_decks WHERE gang_id=?',id),q('SELECT tactic_id FROM tactic_owned WHERE gang_id=? ORDER BY rowid',id),q('SELECT reason,cycle,status,created_at FROM tactic_events JOIN tactic_discord_outbox USING(event_id) WHERE gang_id=? ORDER BY tactic_events.rowid DESC LIMIT 10',id)]);
+ return {id,name:g.name,house,rating:g.rating,initialized:!!d.results[0]?.initialized_at,owned:o.results.map(x=>x.tactic_id),history:e.results};
+ };
+ const old=await state();
+ if(action==='battle')return json(old);
+ if(action==='view'){
+ const roster=await mm('gangs/'+id);
+ return json({...old,fighters:roster.fighters.filter(f=>!f.killed&&!f.retired&&!f.enslaved).map(f=>({id:f.id,name:f.name,type:f.type}))});
+ }
+ const start=action==='start',remove=action==='remove',correct=action==='restore'||remove;
+ if(start===old.initialized)fail(start?'Deck already created':'Create the starting deck first',409);
+ const event=crypto.randomUUID(),batch=[];
+ let count=1,key,reason,selected=[];
+ if(correct){
+ if(!env.TACTICS_ARBITER_CODE)fail('Arbiter corrections require TACTICS_ARBITER_CODE in Cloudflare.',403);
+ if(typeof b.admin!=='string'||!await equalCode(b.admin,env.TACTICS_ARBITER_CODE))fail('Arbiter code required',403);
+ if(!cards.some(c=>c[0]===b.card&&['General',house].includes(c[1]))||old.owned.includes(b.card)!==remove)fail('Invalid correction');
+ key=event;reason=remove?'Arbiter removal':'Arbiter restoration';selected=[b.card];
+ }else{
+ if(!Number.isInteger(cycle)||cycle<1||cycle>10)fail('Choose cycle 1–10');
+ if(action==='develop'){key='develop:'+cycle;reason='Develop Tactics'}
+ else if(start||action==='leader'||action==='champion'){
+ const roster=await mm('gangs/'+id),active=roster.fighters.filter(f=>!f.retired&&!f.killed&&!f.enslaved);
+ if(!Array.isArray(b.fighters)||!b.fighters.length||(!start&&b.fighters.length!==1)||new Set(b.fighters).size!==b.fighters.length)fail('Select distinct eligible fighters');
+ const people=b.fighters.map(fid=>active.find(f=>f.id===fid));
+ if(people.some(f=>!f))fail('Check your active roster');
+ const keys=people.map((f,i)=>(i===0&&action!=='champion'?'leader:':'champion:')+f.id);
+ count=people.length+(action==='champion'?0:1);key=start?'starting':keys[0];
+ reason=(start?'Starting deck':action==='leader'?'New Leader':'New Champion')+' · '+people.map(f=>f.name).join(', ').slice(0,320);
+ if(start){
+ batch.push(q('INSERT INTO tactic_decks(gang_id,gang_name,house,initialized_at) VALUES(?,?,?,CURRENT_TIMESTAMP)',id,g.name,house));
+ for(const k of keys)batch.push(q("INSERT INTO tactic_events(event_id,gang_id,reason,entitlement_key) VALUES(?,?,'Starting roster',?)",crypto.randomUUID(),id,k));
+ }
+ }else fail('Unknown award');
+ if(!Array.isArray(b.tables)||b.tables.length!==count)fail('Choose one table per award');
+ for(const table of b.tables){
+ const pool=cards.filter(c=>c[1]===table&&['General',house].includes(table)&&!old.owned.includes(c[0])&&!selected.includes(c[0]));
+ if(!pool.length)fail('Table unavailable or exhausted. Try General.');
+ selected.push(pool[randomIndex(pool.length)][0]);
+ }
+ }
+ batch.push(q('INSERT INTO tactic_events(event_id,gang_id,reason,cycle,entitlement_key) VALUES(?,?,?,?,?)',event,id,reason,correct?null:cycle,key));
+ for(const cid of selected){
+ const card=cards.find(c=>c[0]===cid);
+ batch.push(q('INSERT OR IGNORE INTO tactic_catalog VALUES(?,?,?,?,?)',...card),q('INSERT INTO tactic_event_cards VALUES(?,?,?)',event,cid,remove?'remove':'add'),remove?q('DELETE FROM tactic_owned WHERE gang_id=? AND tactic_id=?',id,cid):q('INSERT INTO tactic_owned VALUES(?,?,?)',id,cid,event));
+ }
+ batch.push(q("INSERT INTO tactic_discord_outbox(event_id,status,attempts) VALUES(?,'sending',1)",event));
+ await db.batch(batch);
+ let status='uncertain',mid=null;
+ try{
+ const content=['Sundered Steps • '+g.name,reason+(correct?'':' • Cycle '+cycle),...selected.map(cid=>{const c=cards.find(x=>x[0]===cid);return (remove?'− ':'+ ')+c[3]+' ('+c[1]+')'}),event].join('\n');
+ const r=await fetch(hook,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})});
+ if(r.ok){mid=(await r.json()).id||null;if(mid)status='confirmed'}
+ else if(r.status<500)status='pending';
+ }catch{}
+ await q('UPDATE tactic_discord_outbox SET status=?,discord_message_id=?,updated_at=CURRENT_TIMESTAMP WHERE event_id=?',status,mid,event).run();
+ return json({...await state(),status});
+ }catch(e){if(e.http)return json({error:e.message},e.http);if(/UNIQUE constraint/.test(e.message))return json({error:'Award already recorded or deck changed. Reload the deck.'},409);return json({error:'Service unavailable. Reload the deck before retrying.'},503)}
+}

@@ -3,5 +3,7 @@
   "main": "discord-worker.mjs",
   "compatibility_date": "2025-12-01",
   "workers_dev": true,
+  "d1_databases": [{"binding":"TACTICS_DB","database_name":"sundered-steps-tactics","database_id":"fa3ed0e7-333d-486d-8997-6372ce44e946"}],
   "keep_vars": true
 }
+

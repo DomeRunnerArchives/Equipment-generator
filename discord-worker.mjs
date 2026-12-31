@@ -1,3 +1,4 @@
+import {tactics,validateReport} from "./backend/decks.mjs";
 // Sundered Steps — server-side loot roller, v5.
 // Configure DISCORD_WEBHOOK_URL and CAMPAIGN_ACCESS_CODE as encrypted Worker secrets.
 // Do not publish secrets in source code.
@@ -52,6 +53,7 @@ async function battleReport(request,env,url){
  let body;try{const raw=await request.text();if(raw.length>16000)return json({error:"Report too large"},413);body=JSON.parse(raw)}catch{return json({error:"Invalid report request"},400)}
  if(!body||typeof body.code!=="string"||body.code.length>256||!await equalCode(body.code,env.CAMPAIGN_ACCESS_CODE))return json({error:"Invalid campaign access code"},401);
  if(!validBattle(body.report))return json({error:"Incomplete or invalid battle report. Check the fields."},400);
+ if(env.TACTICS_DB){try{const error=await validateReport(env.TACTICS_DB,body.report);if(error)return json({error},400)}catch{return json({error:"Could not verify tactics. Retry shortly."},503)}}
  const p=body.report,message=discordBattle(p);
  try{const response=await fetch(hook.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(message),redirect:"manual"});if(!response.ok)return json({error:"Discord could not confirm this report. Check with the Arbiter before retrying.",id:p.id},502);const post=await response.json();if(typeof post?.id!=="string"||!post.id)return json({error:"Discord confirmation was incomplete. Check the channel before retrying.",id:p.id},502);return json({id:p.id,discordMessageId:post.id,stamp:new Date().toISOString()})}catch{return json({error:"Discord confirmation unavailable. Check the channel before retrying.",id:p.id},502)}
 }
@@ -60,6 +62,7 @@ export default {async fetch(request,env){
   const url=new URL(request.url), requestOrigin=request.headers.get("Origin");
   if(requestOrigin&&requestOrigin!==origin)return json({error:"Origin not allowed"},403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
+  if(["/tactics","/tactics/health"].includes(url.pathname))return tactics(request,env,{json,webhookURL,equalCode,randomIndex});
   if(url.pathname==="/battle-report"||url.pathname==="/battle-report/health")return battleReport(request,env,url);
   const webhook=webhookURL(env.DISCORD_WEBHOOK_URL);
   const configured=Boolean(webhook&&typeof env.CAMPAIGN_ACCESS_CODE==="string"&&env.CAMPAIGN_ACCESS_CODE.length>=7);
@@ -84,4 +87,5 @@ export default {async fetch(request,env){
     return json({id,stamp,gang,number,name,cost,source,note,category,receipt,discordMessageId:post.id});
   }catch(e){const msg=String(e?.message||"").toLowerCase();const kind=/denied|forbidden|blocked|not allowed|policy|disallow/.test(msg)?"outbound request denied":/dns|resolve|enotfound|eai_again/.test(msg)?"DNS lookup failed":/certificate|tls|ssl/.test(msg)?"TLS connection failed":/timeout|timed out|abort/.test(msg)?"connection timed out":/redirect/.test(msg)?"redirect prevented":/connect|network|fetch failed|failed to fetch|socket|econn/.test(msg)?"network connection failed":"unclassified runtime error";return json({error:"Discord connection: "+kind+". Check the channel with the Arbiter before trying again.",rollId:id},502)}
 }};
+
 
