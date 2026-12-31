@@ -31,7 +31,21 @@ export async function tactics(req,env,{json,webhookURL,equalCode,randomIndex}){
  const ready=!!(db&&hook&&env.CAMPAIGN_ACCESS_CODE?.length>=7&&[env.DISCORD_WEBHOOK_URL,env.BATTLE_REPORT_WEBHOOK_URL].every(v=>webhookURL(v)?.pathname!==hook.pathname));
  if(req.method==='GET'&&new URL(req.url).pathname==='/tactics/health'){
  const tables=db?await db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name LIKE 'tactic_%'").first():null;
- return json({ready:ready&&tables?.n===6,cards:cards.length,tables:tables?.n||0});
+ const result={ready:ready&&tables?.n===6,cards:cards.length,tables:tables?.n||0};
+ if(result.ready&&new URL(req.url).searchParams.get('check')==='roster'){
+ // Test public roster connectivity without exposing any gang or deck data.
+ const cached=await caches.default.match(req);
+ if(cached)return cached;
+ const list=await gangs();
+ const sample=list.find(g=>typeof g.id==='string'&&/^[a-z0-9-]+$/i.test(g.id));
+ const data=sample?await mm('gangs/'+sample.id):null;
+ result.roster=Array.isArray(data?.fighters)&&data.fighters.some(f=>f.id&&f.name&&f.type);
+ const response=json(result);
+ response.headers.set('Cache-Control','public, max-age=300');
+ await caches.default.put(req,response.clone());
+ return response;
+ }
+ return json(result);
  }
  if(!ready)return json({error:'Deck service is not configured'},503);
  if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))fail('POST JSON required');
