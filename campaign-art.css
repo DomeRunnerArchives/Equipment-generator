@@ -13,6 +13,7 @@
  --campaign-shadow:0 5px 20px #0008;
 }
 @media screen {
+ html[data-campaign-page=rules]{--scene:var(--art-megadome);--hero:var(--art-citadel);--hero-pos:center 44%}
  html[data-campaign-page=standings]{--scene:var(--art-spillway);--hero:var(--art-megadome);--hero-pos:center 49%}
  html[data-campaign-page=gangs]{--scene:var(--art-market);--hero:var(--art-citadel);--hero-pos:center 43%}
  html[data-campaign-page=battle]{--scene:var(--art-plateau);--hero:var(--art-foundry);--hero-pos:center 50%}
@@ -49,6 +50,7 @@
   font-size:.91rem;font-weight:750;text-decoration:none;text-shadow:0 1px 5px #000;box-shadow:0 3px 8px #0008;
  }
  .campaign-nav a[href="./index.html"]{--nav-art:var(--art-megadome)}
+ .campaign-nav a[href="./rules.html"]{--nav-art:var(--art-citadel)}
  .campaign-nav a[href="./gangs.html"]{--nav-art:var(--art-market)}
  .campaign-nav a[href*="#scenario"],.campaign-nav #navS{--nav-art:var(--art-plateau)}
  .campaign-nav a[href*="#post-battle"],.campaign-nav #navP{--nav-art:var(--art-fortress)}

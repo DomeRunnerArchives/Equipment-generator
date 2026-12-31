@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en" data-campaign-page="rules">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sundered Steps | Campaign Rulebook</title>
+<link rel="stylesheet" href="./campaign.css">
+<link rel="stylesheet" href="./campaign-art.css?v=2">
+<style>
+html{scroll-behavior:smooth}
+.rulebook-intro{display:flex;flex-wrap:wrap;align-items:center;gap:18px;justify-content:space-between}
+.rulebook-intro .intro-copy{flex:1 1 460px;min-width:0}
+.rulebook-intro h2{font-family:Georgia,"Times New Roman",serif;font-size:clamp(1.65rem,4vw,2.3rem);line-height:1.15;margin:0 0 8px;color:#f4e6c8}
+.rulebook-intro .edition{color:var(--campaign-gold);font-size:.88rem;font-weight:700;letter-spacing:.03em;margin:0 0 9px}
+.download{flex:0 1 auto;display:flex;flex-direction:column;gap:6px}
+.download .btn{background:#dbb56b;color:#131815;border-color:#e6cb90;min-height:48px;text-align:center}
+.download small{color:var(--soft);text-align:center}
+.rulebook-layout{display:grid;grid-template-columns:235px minmax(0,1fr);gap:20px;align-items:start}
+.rulebook-index{position:sticky;top:14px;padding:16px!important;margin-top:0}
+.rulebook-index h2{font-size:1.14rem;margin-bottom:5px}
+.rulebook-index ol{list-style:none;padding:0;margin:0}
+.rulebook-index li+li{border-top:1px solid #4a554855}
+.rulebook-index a{display:block;text-decoration:none;color:var(--text);padding:10px 3px;min-height:44px;line-height:1.3}
+.rulebook-index a:hover{color:var(--gold);text-decoration:underline}
+.rulebook-index .muted{display:block;margin:10px 0 0}
+.rulebook-sections{min-width:0;display:grid;gap:16px}
+.rule-section{margin:0!important;scroll-margin-top:16px;line-height:1.58}
+.rule-section h2{font-family:Georgia,"Times New Roman",serif;font-size:clamp(1.45rem,3.5vw,1.8rem);line-height:1.22;margin:0 0 12px}
+.rule-section h3{font-size:1.075rem;color:#efdfba;margin:18px 0 4px}
+.rule-section h3:first-child{margin-top:0}
+.rule-section h4{font-size:1rem}
+.rule-section p{margin:8px 0}
+.rule-section .ref{font-size:.79rem;color:var(--soft);display:block;margin-top:14px}
+.rule-section .pending{border:1px solid #a17c4b;border-left:4px solid #c9a05b;background:#352e20;color:#f1e2c8;border-radius:3px;padding:11px 13px;margin-top:16px}
+.rule-section .pending strong{color:#f9d897}
+.rule-section .callout{border-left:4px solid var(--gold);padding:10px 13px;background:#28332b;border-radius:2px}
+.rule-section .rule-table{table-layout:auto;width:100%;font-size:.94rem;margin:12px 0}
+.rule-table th{color:#f0dfb9;font-weight:750;background:#28332d}
+.rule-table tbody tr:nth-child(even){background:#24302b80}
+.rule-table td,.rule-table th{white-space:normal;overflow-wrap:break-word;vertical-align:top}
+.rule-table th:first-child,.rule-table td:first-child{font-variant-numeric:tabular-nums}
+.rule-table .dice{width:65px;font-weight:750;color:var(--gold)}
+.rule-table.phase-table td:nth-child(1){width:62px;text-align:center}
+.rule-table.phase-table .transition td{border-top:2px solid #b99555}
+.register-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.register-grid table{margin:6px 0}
+.tactics-table th:not(:first-child),.tactics-table td:not(:first-child){text-align:center}
+.rule-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.rule-links .btn{min-height:44px;color:var(--gold);background:#202b26;font-size:.92rem;text-align:center}
+.field-guide{list-style:none;padding:0;margin:0;counter-reset:guide}
+.field-guide li{counter-increment:guide;padding:13px 0 12px 48px;position:relative;border-bottom:1px solid var(--line)}
+.field-guide li:last-child{border-bottom:0}
+.field-guide li::before{content:counter(guide);position:absolute;left:0;top:13px;display:grid;place-items:center;width:32px;height:32px;background:#202c26;color:var(--gold);border:1px solid var(--gold);border-radius:4px;font-weight:750}
+.field-guide h3{margin:0 0 6px}
+.field-guide p{margin:0}
+.mobile-top{display:none}
+@media(max-width:780px){
+ .rulebook-layout{grid-template-columns:1fr;gap:12px}
+ .rulebook-index{position:static;margin-bottom:0}
+ .rulebook-index ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+ .rulebook-index li+li{border-top:0}
+ .rulebook-index li{border-bottom:1px solid #4a554855}
+ .rulebook-index a{padding:9px 5px;font-size:.9rem}
+ .download{flex:1 1 100%;max-width:480px}.download small{text-align:left}
+ .mobile-top{display:inline-flex;margin-top:12px;font-size:.86rem;color:var(--soft)}
+}
+@media(max-width:465px){
+ .register-grid{gap:4px;grid-template-columns:1fr}
+ .rule-table{font-size:.86rem!important}.rule-table th,.rule-table td{padding:8px 5px}
+ .tactics-table th:first-child{width:46%}
+ .rulebook-index{padding:12px!important}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{.rulebook-layout{display:block}.rulebook-index,.download{display:none}.rule-section{break-inside:auto}.rule-section h2,.rule-section h3{break-after:avoid}.rule-table tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>The Sundered Steps</h1><p>Campaign Rulebook</p></header>
+<nav class="campaign-nav" aria-label="Campaign tools">
+ <a href="./index.html">Standings</a><a href="./rules.html" aria-current="page">Campaign Rulebook</a><a href="./gangs.html">Gangs</a><a href="./campaign-tools.html#scenario">Battle report</a><a href="./campaign-tools.html#post-battle">Post-battle walkthrough</a><a href="./loot.html">Random generators</a>
+</nav>
+<section class="panel rulebook-intro" id="contents">
+ <div class="intro-copy"><p class="edition">Draft 06 · January–October 2027</p><h2>Campaign Rules</h2><p>Use this unofficial campaign supplement with the published Necromunda Skirmish (N26) rules. Where no campaign amendment applies, follow the published rules. Pending rulings are not adopted until confirmed by the Arbitrator.</p></div>
+ <div class="download noprint"><a class="btn" href="./Sundered_Steps_Campaign_Rulebook_Draft_06.pdf" download>Download illustrated rulebook</a><small>PDF · 15 pages · public edition</small></div>
+</section>
+<div class="rulebook-layout">
+ <nav class="panel rulebook-index" aria-label="Rulebook contents">
+  <h2>Contents</h2>
+  <ol>
+   <li><a href="#premise">A dome reclaimed</a></li>
+   <li><a href="#charter">Campaign charter</a></li>
+   <li><a href="#calendar">Campaign calendar</a></li>
+   <li><a href="#cycle">Campaign cycle</a></li>
+   <li><a href="#territories">Territory control</a></li>
+   <li><a href="#territory-register">Territory register</a></li>
+   <li><a href="#battles">Battles and rewards</a></li>
+   <li><a href="#tactics">Gang Tactics</a></li>
+   <li><a href="#community">Community gang</a></li>
+   <li><a href="#trading">Trading and records</a></li>
+   <li><a href="#loot-crates">Cycle 2 expansion &amp; loot crates</a></li>
+   <li><a href="#downtime">Downtime and conclusion</a></li>
+   <li><a href="#report-tutorial">Battle Report tutorial</a></li>
+   <li><a href="#pending">Outstanding decisions</a></li>
+  </ol>
+ </nav>
+ <div class="rulebook-sections">
+  <section class="panel rule-section" id="premise">
+   <h2>A dome reclaimed</h2>
+   <p>A forgotten dome has been rediscovered in the depths of the hive. From a massive industrial spillway, broken plateaus climb into the darkness, each littered with abandoned holdings, industrial ruins and the machinery of a forgotten age.</p>
+   <p>The spillway carries goods and people into the region and onward into the deeper hive. Its arteries are valuable to anyone who can control the flow of commerce. Guild representatives have arrived to assert ownership; Enforcers patrol to protect their interests. The Houses send their gangs to establish footholds and carve out fortunes of their own.</p>
+   <p>The Steps are open again. Every bridge, platform and ruined manufactory is a potential claim. What begins as a scramble for abandoned ground will become a war over rival holdings.</p>
+   <h3>Campaign premise</h3><p>During Occupation, gangs establish their presence. During Takeover, the struggle shifts toward rival holdings. The final territory map will record the changing balance of power across the dome.</p>
+  </section>
+  <section class="panel rule-section" id="charter">
+   <h2>Campaign charter</h2>
+   <table class="rule-table" aria-label="Campaign charter parameters"><thead><tr><th scope="col">Parameter</th><th scope="col">Campaign rule</th></tr></thead><tbody>
+    <tr><td>Participants</td><td>8–12 players</td></tr><tr><td>Ruleset</td><td>Necromunda Skirmish (N26)</td></tr><tr><td>Gang selection</td><td>All current N26 gangs from existing books</td></tr><tr><td>Starting budget</td><td>1,000 credits per gang</td></tr><tr><td>Territories</td><td>32 campaign territories</td></tr><tr><td>Vehicles / mounts</td><td>Vehicles prohibited; mounts permitted</td></tr><tr><td>Records</td><td>Munda Manager and shared territory register</td></tr>
+   </tbody></table>
+   <h3>Gang creation</h3><p>Create a legal gang using its published N26 rules and the 1,000-credit starting allowance. Record the roster in Munda Manager before opening pairings. Vehicle rules and vehicle equipment are excluded. Mounted fighters remain permitted under published rules.</p>
+   <h3>Starting territories</h3><p>Each player starts with one Settlement and one randomly generated neutral or House gang territory. Record both in the shared territory register and Munda Manager.</p>
+   <div class="rule-links"><a class="btn" href="./loot.html#territories">Open territory generators</a><a class="btn" href="https://www.mundamanager.com/campaigns/75d5d270-b428-4bc1-9811-57bc93a08ca3" target="_blank" rel="noopener">Open Munda Manager</a></div>
+   <p class="pending"><strong>Pending ruling:</strong> Any additional starting territory benefits must be confirmed before the opening battles.</p>
+  </section>
+  <section class="panel rule-section" id="calendar">
+   <h2>Campaign calendar</h2><p>The campaign opens January 1, 2027 and closes October 31, 2027. Each cycle lasts one calendar month. Downtime occurs between Cycles 5 and 6, without occupying a separate month.</p>
+   <table class="rule-table phase-table" aria-label="Campaign cycle calendar"><thead><tr><th scope="col">Cycle</th><th scope="col">Month</th><th scope="col">Phase</th></tr></thead><tbody>
+    <tr><td>1</td><td>January</td><td>Occupation</td></tr><tr><td>2</td><td>February</td><td>Occupation</td></tr><tr><td>3</td><td>March</td><td>Occupation</td></tr><tr><td>4</td><td>April</td><td>Occupation</td></tr><tr><td>5</td><td>May</td><td>Occupation</td></tr><tr class="transition"><td colspan="3"><strong>Downtime</strong> — after May, before June pairings</td></tr><tr><td>6</td><td>June</td><td>Takeover</td></tr><tr><td>7</td><td>July</td><td>Takeover</td></tr><tr><td>8</td><td>August</td><td>Takeover</td></tr><tr><td>9</td><td>September</td><td>Takeover</td></tr><tr><td>10</td><td>October</td><td>Takeover</td></tr>
+   </tbody></table>
+  </section>
+  <section class="panel rule-section" id="cycle">
+   <h2>Campaign Cycle</h2>
+   <h3>I. Opening day</h3><p>January 1: opening pairings are randomized. From February onward, issue challenges in ascending Gang Rating order, lowest first, until all players are paired. Confirm the opponent and territory at stake before playing.</p>
+   <h3>II. During the cycle</h3><p>Each gang must complete one territorial battle. Additional games are unlimited. Use published scenario generation, Side Jobs and Gang Tactics. Resolve post-battle results and update the roster after each game.</p>
+   <h3>III. Closing day</h3><p>Complete all games by the end of the month. Resolve applicable end-of-cycle procedures, record territory ownership, and finalize rosters in Munda Manager. Inter-gang trades occur only after both participating gangs have finished their games for the cycle.</p>
+   <div class="rule-links"><a class="btn" href="./campaign-tools.html#post-battle">Post-battle walkthrough</a></div>
+   <p class="pending"><strong>Pending ruling:</strong> Gang Rating ties, missed games and the exact order of end-of-cycle actions require confirmation.</p>
+  </section>
+  <section class="panel rule-section" id="territories">
+   <h2>Territory control</h2>
+   <h3>Mandatory challenges</h3><p>Each gang has one mandatory territorial battle per cycle. During the opening cycle, opponents are assigned randomly; subsequent cycles use the challenge order described above.</p>
+   <h3>Additional territorial battles</h3><p>Extra games normally award credits, Reputation and XP without territory stakes. An additional territorial battle is permitted only by mutual agreement between the participating players. Neutral territories may never be contested in these additional battles.</p>
+   <h3>Ownership register</h3><p>The campaign has 32 territories drawn from the N26 Core Rulebook. The Arbitrator maintains the shared ownership register and campaign map. Record every approved ownership change at the end of the cycle.</p>
+   <div class="rule-links"><a class="btn" href="#territory-register">View territory list</a><a class="btn" href="./loot.html#territories">Open territory generators</a></div>
+   <p class="pending"><strong>Pending ruling:</strong> Confirm the neutral claim procedure, phase-specific challenge restrictions, and draw or forfeiture outcomes. Do not assume automatic ownership transfers beyond published rules and confirmed campaign modifications.</p>
+  </section>
+  <section class="panel rule-section" id="territory-register">
+   <h2>Territory register</h2><p>32 territories · 18 distinct territory types · N26 Core Rulebook</p><p class="muted">Original generated order before allocation; the Arbitrator's shared register determines current ownership.</p>
+   <div class="register-grid" id="register">
+<table class="rule-table" aria-label="Territories 1 to 16"><thead><tr><th scope="col">No.</th><th scope="col">Territory</th></tr></thead><tbody>
+<tr><td class="dice">01</td><td>Rogue Doc Shop</td></tr>
+<tr><td class="dice">02</td><td>Old Ruins</td></tr>
+<tr><td class="dice">03</td><td>Generatorium</td></tr>
+<tr><td class="dice">04</td><td>Mess Shack</td></tr>
+<tr><td class="dice">05</td><td>Collapsed Dome</td></tr>
+<tr><td class="dice">06</td><td>Bullet Den</td></tr>
+<tr><td class="dice">07</td><td>Gambling Den</td></tr>
+<tr><td class="dice">08</td><td>Rogue Doc Shop</td></tr>
+<tr><td class="dice">09</td><td>Drinking Hole</td></tr>
+<tr><td class="dice">10</td><td>Fighting Pit</td></tr>
+<tr><td class="dice">11</td><td>Old Ruins</td></tr>
+<tr><td class="dice">12</td><td>Fence Hangout</td></tr>
+<tr><td class="dice">13</td><td>Gambling Den</td></tr>
+<tr><td class="dice">14</td><td>Mine Workings</td></tr>
+<tr><td class="dice">15</td><td>Fence Hangout</td></tr>
+<tr><td class="dice">16</td><td>Generatorium</td></tr>
+</tbody></table>
+<table class="rule-table" aria-label="Territories 17 to 32"><thead><tr><th scope="col">No.</th><th scope="col">Territory</th></tr></thead><tbody>
+<tr><td class="dice">17</td><td>Tech Bazaar</td></tr>
+<tr><td class="dice">18</td><td>Corpse Farm</td></tr>
+<tr><td class="dice">19</td><td>Mine Workings</td></tr>
+<tr><td class="dice">20</td><td>Mess Shack</td></tr>
+<tr><td class="dice">21</td><td>Generatorium</td></tr>
+<tr><td class="dice">22</td><td>Synth Still</td></tr>
+<tr><td class="dice">23</td><td>Tech Bazaar</td></tr>
+<tr><td class="dice">24</td><td>Tunnels</td></tr>
+<tr><td class="dice">25</td><td>Drinking Hole</td></tr>
+<tr><td class="dice">26</td><td>Fighting Pit</td></tr>
+<tr><td class="dice">27</td><td>Promethium Cache</td></tr>
+<tr><td class="dice">28</td><td>Promethium Cache</td></tr>
+<tr><td class="dice">29</td><td>Bone Shrine</td></tr>
+<tr><td class="dice">30</td><td>Bounty Den</td></tr>
+<tr><td class="dice">31</td><td>Bounty Den</td></tr>
+<tr><td class="dice">32</td><td>Tunnels</td></tr>
+</tbody></table>
+   </div>
+  </section>
+  <section class="panel rule-section" id="battles">
+   <h2>Battles and rewards</h2>
+   <h3>Scenario procedure</h3><p>Use published N26 scenario generation, Side Jobs and Gang Tactics. Resolve rewards, injuries, advancement and post-battle actions using published rules unless an explicit campaign amendment states otherwise.</p>
+   <h3>Optional games</h3><p>Players may arrange as many additional games as they wish. These can earn credits, Reputation and XP. Territory stakes are excluded unless both players agree to an additional territorial battle involving an already-held territory.</p>
+   <h3>Equipment restrictions</h3><p>Vehicles and vehicle weapons are prohibited. Mounted fighters and their legal equipment are permitted under the published rules.</p>
+   <div class="rule-links"><a class="btn" href="./campaign-tools.html#scenario">Open Battle Report</a><a class="btn" href="./campaign-tools.html#post-battle-injuries">Lasting Injury table</a></div>
+  </section>
+  <section class="panel rule-section" id="tactics">
+   <h2>Gang Tactics and Underdog Bonus</h2>
+   <h3>Pre-battle selection</h3><p>Before deployment, each gang may select one tactic from its own recorded pool. The lower-rated gang may select one extra tactic for every full 200 credits by which its Gang Rating is below its opponent's. Each selected tactic may be used once in that battle.</p>
+   <table class="rule-table tactics-table" aria-label="Underdog Bonus examples"><thead><tr><th scope="col">Gang Rating difference</th><th scope="col">Higher-rated gang</th><th scope="col">Lower-rated gang</th></tr></thead><tbody>
+    <tr><td>0–199</td><td>1</td><td>1</td></tr><tr><td>200–399</td><td>1</td><td>2</td></tr><tr><td>400–599</td><td>1</td><td>3</td></tr><tr><td>600–799</td><td>1</td><td>4</td></tr><tr><td>800–999</td><td>1</td><td>5</td></tr><tr><td>1,000–1,199</td><td>1</td><td>6</td></tr>
+   </tbody></table>
+   <p>Continue the pattern for each additional full 200 credits. The allowance does not create new tactics; a gang may only select tactics it has available.</p>
+   <h3>Generating new Gang Tactics</h3>
+   <table class="rule-table" aria-label="New tactics"><thead><tr><th scope="col">Roster event</th><th scope="col">Tactics gained</th></tr></thead><tbody><tr><td>Add a Leader</td><td>2</td></tr><tr><td>Add or promote a Champion</td><td>1</td></tr><tr><td>Complete the Develop Tactics post-cycle action</td><td>1</td></tr></tbody></table>
+   <p>Generate tactics when earned using the published D66 General table or an eligible House Journal table. Re-roll a result already recorded on the gang's roster. Keep the list current in Munda Manager.</p>
+   <small class="ref">Rules reference: Necromunda Skirmish Core Rulebook (N26), pp. 57 and 148; relevant House Journals, p. 42.</small>
+  </section>
+  <section class="panel rule-section" id="community">
+   <h2>The community gang</h2><p>A community House Goliath gang has been created in Munda Manager to keep the campaign moving when real-world scheduling prevents completing a required game.</p>
+   <h3>When it may be used</h3><p>A player may arrange a game against the community gang if they cannot find an opponent during the cycle, or cannot make their assigned game and need to complete a match before the cycle closes. Anyone may volunteer to control the House gang for that match.</p>
+   <h3>Administration</h3><p>Use the existing community roster in Munda Manager. The Arbitrator maintains and advances the community gang, including experience, injuries and roster updates. Players using or controlling the community gang are not expected to track its experience or injuries. Record the result and notify the Arbitrator that the community gang was used.</p>
+   <p class="pending"><strong>Pending ruling:</strong> Confirm community gang territory ownership, income, and how a substitute match affects the original opponent and territory stake.</p>
+  </section>
+  <section class="panel rule-section" id="trading">
+   <h2>Trading and campaign records</h2>
+   <h3>Inter-gang trading</h3><p>Player gangs may trade with one another only at the end of a cycle, after both gangs have completed all of their games for that cycle. Record the transaction in Munda Manager.</p>
+   <h3>Record keeping</h3><p>Maintain accurate gang rosters, credits, equipment, Reputation and fighter advancement in Munda Manager. Report territorial results to the Arbitrator for the shared ownership register.</p>
+   <h3>Public rolls</h3><p>Public rolls in the campaign Discord roll channel are required only when no other campaign participant is present to witness the roll. If at least one campaign witness is present, rolls may be made in person without using the Discord roll channel.</p>
+  </section>
+  <section class="panel rule-section" id="loot-crates">
+   <h2>Cycle 2 expansion</h2><p class="callout"><strong>Starts in February 2027.</strong> Loot crates and monthly world events are not active in Cycle 1.</p>
+   <h3>Loot crates</h3><p>When a loot crate is opened, roll a D6 and resolve the result:</p>
+   <table class="rule-table" aria-label="D6 loot crate results"><thead><tr><th scope="col">D6</th><th scope="col">Loot crate result</th></tr></thead><tbody>
+    <tr><td class="dice">1</td><td>Frag Trap</td></tr><tr><td class="dice">2</td><td>D3 × 5 credits</td></tr><tr><td class="dice">3</td><td>D3 × 10 credits</td></tr><tr><td class="dice">4</td><td>D6 × 10 credits</td></tr><tr><td class="dice">5</td><td>One random equipment item (use the generator)</td></tr><tr><td class="dice">6</td><td>One random Trading Post weapon, armour or field armour (use the generator)</td></tr>
+   </tbody></table>
+   <h3>Random loot generator</h3><p><strong>Only one generator roll is permitted per loot crate. All finds are final; no re-rolls.</strong> Add the generated item to the gang's Stash immediately. Each unique eligible item has equal odds within its category.</p>
+   <p class="muted">Ask the Arbitrator for the campaign access code.</p>
+   <div class="rule-links"><a class="btn" href="./loot.html">Open loot rollers</a></div>
+   <p class="pending"><strong>Pending ruling:</strong> Crate placement and interaction rules will be confirmed before Cycle 2.</p>
+   <h3>Monthly world events</h3><p>World events will reflect the changing conditions of the dome. The event table, timing and mechanical effects are reserved for the Cycle 2 addendum. No world event applies in January.</p>
+  </section>
+  <section class="panel rule-section" id="downtime">
+   <h2>Downtime and campaign conclusion</h2>
+   <h3>Occupation to Takeover</h3><p>Cycles 1–5 comprise Occupation. After May closes, resolve downtime before the June challenge round. Cycles 6–10 comprise Takeover. The campaign ends after the October cycle is completed.</p>
+   <p class="pending"><strong>Pending ruling:</strong> Confirm downtime recovery, recruitment, income and other procedures, including territory eligibility changes at transition. Until confirmed, refer to the published N26 campaign rules.</p>
+   <h3>Campaign victory</h3><p>At the end of Cycle 10, the Arbitrator will finalize the campaign register and record the final standings.</p>
+   <p class="pending"><strong>Pending ruling:</strong> Victory categories, scoring criteria and tiebreakers have not been finalized. No new victory formula is imposed by this draft.</p>
+  </section>
+  <section class="panel rule-section" id="report-tutorial">
+   <h2>Battle Report tutorial</h2><p>Record and publish every completed campaign battle using the website. Only one player should publish the agreed report.</p>
+   <ol class="field-guide">
+    <li><h3>Set up the battle</h3><p>Open Battle Report. Enter both gang names, assign Attacker and Defender, select the territory at stake (or None) and Pitch Black if applicable. Set each gang's tactics allowance and select cards from its own pool.</p></li>
+    <li><h3>Generate the scenario</h3><p>Select <strong>Roll scenario</strong>. Review deployment, objective, crew, visibility, tactics and each gang's side job. Share with your opponent using Copy link, or print it.</p></li>
+    <li><h3>Enter the battle results</h3><p>After play, select <strong>Enter battle results</strong>. Enter date and campaign cycle, winner or draw, enemies each gang took Out of Action (including zero), and every side job's completion. Select the final owner of the contested territory if one was at stake.</p></li>
+    <li><h3>Publish the official report</h3><p>Enter the campaign access code used for loot rollers. Select <strong>Publish battle report</strong>, confirm both players agree, and wait for the Discord receipt. If publication is unconfirmed, check the channel before retrying to avoid duplicate reports.</p></li>
+    <li><h3>Complete post-battle administration</h3><p>Use the Post-battle walkthrough, update each roster in Munda Manager, and update territory ownership separately. The Discord report does not update those records automatically. Notify the Arbitrator if the community gang was used.</p></li>
+   </ol>
+   <div class="rule-links"><a class="btn" href="./campaign-tools.html#scenario">Open Battle Report</a><a class="btn" href="./campaign-tools.html#post-battle">Open post-battle walkthrough</a></div>
+  </section>
+  <section class="panel rule-section" id="pending">
+   <h2>Arbitrator approval register</h2><p>Before final publication, confirm the following outstanding decisions:</p>
+   <ul>
+    <li>Starting territory benefits; challenge ties and forfeits.</li><li>Phase-specific territory rules and neutral claims.</li><li>Community gang territory ownership and income.</li><li>Downtime and victory conditions.</li><li>Remaining loot crate placement and interaction rules and the monthly world event addendum before Cycle 2.</li>
+   </ul>
+   <p class="muted">Source basis: prior illustrated Session Zero dossier and recovered campaign decisions. Artwork from that dossier is mixed with original Sundered Steps campaign illustrations. This draft does not reproduce the published N26 Core Rulebook.</p>
+   <a class="mobile-top" href="#contents">Back to contents</a>
+  </section>
+ </div>
+</div>
+<footer class="footer muted">The Sundered Steps · Campaign Rulebook Draft 06 · Unofficial campaign supplement.</footer>
+</main>
+</body>
+</html>
