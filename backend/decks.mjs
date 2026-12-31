@@ -31,7 +31,7 @@ export async function tactics(req,env,{json,webhookURL,equalCode,randomIndex}){
  const ready=!!(db&&hook&&env.CAMPAIGN_ACCESS_CODE?.length>=7&&[env.DISCORD_WEBHOOK_URL,env.BATTLE_REPORT_WEBHOOK_URL].every(v=>webhookURL(v)?.pathname!==hook.pathname));
  if(req.method==='GET'&&new URL(req.url).pathname==='/tactics/health'){
  const tables=db?await db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name LIKE 'tactic_%'").first():null;
- const result={ready:ready&&tables?.n===6,cards:cards.length,tables:tables?.n||0};
+ const result={ready:ready&&tables?.n===6,deliveryVersion:2,cards:cards.length,tables:tables?.n||0};
  if(result.ready&&new URL(req.url).searchParams.get('check')==='roster'){
  // Test public roster connectivity without exposing any gang or deck data.
  const cached=await caches.default.match(req);
@@ -65,7 +65,20 @@ export async function tactics(req,env,{json,webhookURL,equalCode,randomIndex}){
  if(action==='battle')return json(old);
  if(action==='view'){
  const roster=await mm('gangs/'+id);
- return json({...old,fighters:roster.fighters.filter(f=>!f.killed&&!f.retired&&!f.enslaved).map(f=>({id:f.id,name:f.name,type:f.type}))});
+ // Only an operator may requeue a reconciled receipt by changing its status to pending.
+ // Claim it atomically before sending. Never retry uncertain deliveries on our own.
+ let current=old;
+ if(old.history.some(x=>x.status==='pending')){
+ const receipt=await q("UPDATE tactic_discord_outbox SET status='sending',attempts=attempts+1,updated_at=CURRENT_TIMESTAMP WHERE status='pending' AND discord_message_id IS NULL AND event_id=(SELECT e.event_id FROM tactic_events e JOIN tactic_discord_outbox o USING(event_id) WHERE e.gang_id=? AND o.status='pending' ORDER BY e.rowid LIMIT 1) RETURNING event_id",id).first();
+ if(receipt){
+ const event=receipt.event_id;
+ const {reason,cycle}=await q('SELECT reason,cycle FROM tactic_events WHERE event_id=?',event).first();
+ const {results}=await q('SELECT tactic_id,operation FROM tactic_event_cards WHERE event_id=? ORDER BY rowid',event).all();
+ await deliver({q,hook,g,reason,cycle,correct:cycle==null,selected:results.map(x=>x.tactic_id),remove:results[0].operation==='remove',event});
+ current=await state();
+ }
+ }
+ return json({...current,fighters:roster.fighters.filter(f=>!f.killed&&!f.retired&&!f.enslaved).map(f=>({id:f.id,name:f.name,type:f.type}))});
  }
  const start=action==='start',remove=action==='remove',correct=action==='restore'||remove;
  if(start===old.initialized)fail(start?'Deck already created':'Create the starting deck first',409);
@@ -106,14 +119,19 @@ export async function tactics(req,env,{json,webhookURL,equalCode,randomIndex}){
  }
  batch.push(q("INSERT INTO tactic_discord_outbox(event_id,status,attempts) VALUES(?,'sending',1)",event));
  await db.batch(batch);
+ const status=await deliver({q,hook,g,reason,cycle,correct,selected,remove,event});
+ return json({...await state(),status});
+ }catch(e){if(e.http)return json({error:e.message},e.http);if(/UNIQUE constraint/.test(e.message))return json({error:'Award already recorded or deck changed. Reload the deck.'},409);return json({error:'Service unavailable. Reload the deck before retrying.'},503)}
+}
+
+async function deliver({q,hook,g,reason,cycle,correct,selected,remove,event}){
  let status='uncertain',mid=null;
  try{
  const content=['Sundered Steps • '+g.name,reason+(correct?'':' • Cycle '+cycle),...selected.map(cid=>{const c=cards.find(x=>x[0]===cid);return (remove?'− ':'+ ')+c[3]+' ('+c[1]+')'}),event].join('\n');
- const r=await fetch(hook,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})});
+ const r=await fetch(hook.href,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[]}})});
  if(r.ok){mid=(await r.json()).id||null;if(mid)status='confirmed'}
- else if(r.status<500)status='pending';
- }catch{}
+ else console.warn('Tactics Discord HTTP',event,r.status);
+ }catch(err){console.warn('Tactics Discord delivery',event,err.name)}
  await q('UPDATE tactic_discord_outbox SET status=?,discord_message_id=?,updated_at=CURRENT_TIMESTAMP WHERE event_id=?',status,mid,event).run();
- return json({...await state(),status});
- }catch(e){if(e.http)return json({error:e.message},e.http);if(/UNIQUE constraint/.test(e.message))return json({error:'Award already recorded or deck changed. Reload the deck.'},409);return json({error:'Service unavailable. Reload the deck before retrying.'},503)}
+ return status;
 }

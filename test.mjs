@@ -7,8 +7,8 @@ const sql=new DatabaseSync(':memory:');sql.exec(readFileSync('backend/tactics-sc
 const db={prepare(s){let p=sql.prepare(s),a=[];return {bind(...v){a=v;return this},first(){return p.get(...a)},all(){return {results:p.all(...a)}},run(){return p.run(...a)}}},batch(q){sql.exec('BEGIN');try{let v=q.map(x=>x.all());sql.exec('COMMIT');return v}catch(e){sql.exec('ROLLBACK');throw e}}};
 const env={TACTICS_DB:db,TACTICS_WEBHOOK_URL:'https://discord.com/api/webhooks/123/test',CAMPAIGN_ACCESS_CODE:'test-only',TACTICS_ARBITER_CODE:'test-admin'};
 let sent=0,offline=false;
-global.fetch=async url=>{
- if(String(url).includes('discord.com')){sent++;if(offline)throw Error();return Response.json({id:'1'})}
+global.fetch=async (url,opts)=>{
+ if(String(url).includes('discord.com')){assert.equal(opts.redirect,"manual");assert.match(url,/wait=true/);sent++;if(offline)throw Error();return Response.json({id:'1'})}
  return Response.json({members:[{gangs:[{id:'1',type:'House Escher',name:'Demo',rating:600},{id:'2',name:'Other',rating:800}]}],fighters:['a','b','c'].map(id=>({id,name:id}))})
 };
 async function call(action,args={},expected=200){
@@ -29,3 +29,13 @@ await call('remove',{card,admin});offline=true;assert.equal((await call('restore
 assert.equal((await call('battle')).owned.length,5);
 assert.ok(await validateReport(db,{gangs:[{name:'Demo',tactics:['made up']},{name:'Other',tactics:[]}]}));
 console.log('Passed D1 SQLite and mocked roster, reporting and Discord tests');
+const before=sent;
+offline=false;
+const owned=(await call('view')).owned;
+assert.equal(before,sent);
+sql.exec("UPDATE tactic_discord_outbox SET status='pending' WHERE status='uncertain'");
+assert.equal((await call('view')).history[0].status,'confirmed');
+assert.deepEqual((await call('view')).owned,owned);
+assert.equal(sent,before+1);
+assert.equal(sql.prepare('SELECT count(*) n FROM tactic_discord_outbox WHERE attempts=2').get().n,1);
+console.log("Reconciled exactly once, without changing ownership");

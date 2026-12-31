@@ -17,15 +17,18 @@ function lock(){
  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,code:code.value,action,...params})});
  const d=await r.json();if(!r.ok)throw Error(d.error);
  if(d.fighters)fighters=d.fighters;
- msg.textContent=d.status?d.status==='confirmed'?'Saved and logged in Discord.':'Saved. Discord delivery unconfirmed. Ask the Arbiter to check the log before retrying.':'Deck unlocked for '+d.name;
+ const delivery=d.status||d.history[0]?.status;
+ const saved=d.initialized?'Deck saved for '+d.name+' · '+d.owned.length+' tactics. ':'Deck unlocked for '+d.name+'. ';
+ msg.textContent=saved+(delivery==='confirmed'?'Latest award logged in Discord.':delivery?'Discord delivery unconfirmed. Your cards are saved. Do not draw again. Contact the Arbiter.':'');
  render(d);
+ if(d.status)msg.scrollIntoView({block:"center"});
  }catch(e){msg.textContent=e.message+' Check the deck before repeating a draw.'}finally{busy=false}
  };
  const unlock=button('Open or refresh deck',()=>submit('view'));
  code.addEventListener('keydown',e=>{if(e.key==='Enter')unlock.click()});
  root.replaceChildren(h('h2',{},'Gang tactics'),h('div',{class:'row'},label('Campaign code',code),unlock,button('Lock',lock)),msg,area);
  function render(d){
- const cards=d.owned.map(id=>{const [group,name,when,what,source]=catalog[id];return h('details',{},h('summary',{},name+' · '+group),h('strong',{},when),h('p',{},what),h('small',{},source))});
+ const cards=d.owned.map(id=>{const [group,name,when,what,source]=catalog[id];return h('details',{open:!!d.status},h('summary',{},name+' · '+group),h('strong',{},when),h('p',{},what),h('small',{},source))});
  area.replaceChildren(h('h3',{},d.initialized?cards.length+' recorded tactics':'Create starting deck'),...cards);
  const action=select(d.initialized?[['champion','Add or promote a Champion'],['leader','Add a Leader'],['develop','Develop Tactics · post-cycle']]:[['start','Starting roster']]);
  const cycle=select(Array.from({length:10},(_,i)=>[i+1,'Cycle '+(i+1)]));
