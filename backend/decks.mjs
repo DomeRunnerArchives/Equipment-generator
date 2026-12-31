@@ -28,6 +28,16 @@ const allowance=(g,enemy)=>1+Math.max(0,Math.floor((Number(enemy.rating)-Number(
 export async function tactics(req,env,{json,webhookURL,equalCode,randomIndex}){
  const db=env.TACTICS_DB,hook=webhookURL(env.TACTICS_WEBHOOK_URL);
  try{
+ if(req.method==='GET'&&new URL(req.url).pathname==='/tactics'){
+ const id=new URL(req.url).searchParams.get('id');
+ if(!id||!/^[a-z0-9-]{1,100}$/i.test(id))fail('Invalid gang ID');
+ if(!db)fail('Deck storage unavailable',503);
+ // Public projection only. Never touch roster details, events or the delivery queue.
+ const {results}=await db.prepare(`SELECT o.tactic_id FROM tactic_decks d
+ LEFT JOIN tactic_owned o ON o.gang_id=d.gang_id
+ WHERE d.gang_id=? AND d.initialized_at IS NOT NULL ORDER BY o.rowid`).bind(id).all();
+ return json({initialized:results.length>0,owned:results.map(x=>x.tactic_id).filter(Boolean)});
+ }
  const ready=!!(db&&hook&&env.CAMPAIGN_ACCESS_CODE?.length>=7&&[env.DISCORD_WEBHOOK_URL,env.BATTLE_REPORT_WEBHOOK_URL].every(v=>webhookURL(v)?.pathname!==hook.pathname));
  if(req.method==='GET'&&new URL(req.url).pathname==='/tactics/health'){
  const tables=db?await db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name LIKE 'tactic_%'").first():null;

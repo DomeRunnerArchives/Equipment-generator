@@ -39,3 +39,14 @@ assert.deepEqual((await call('view')).owned,owned);
 assert.equal(sent,before+1);
 assert.equal(sql.prepare('SELECT count(*) n FROM tactic_discord_outbox WHERE attempts=2').get().n,1);
 console.log("Reconciled exactly once, without changing ownership");
+async function publicDeck(id){
+ const r=await worker.fetch(new Request('https://example.org/tactics?id='+id),{TACTICS_DB:db});
+ assert.equal(r.status,200);
+ return r.json();
+}
+assert.deepEqual(await publicDeck('1'),{initialized:true,owned});
+assert.deepEqual(await publicDeck('2'),{initialized:false,owned:[]});
+await call('develop',{cycle:2,tables:['General'],code:''},401);
+assert.deepEqual(await publicDeck('1'),{initialized:true,owned});
+assert.equal(sent,before+1);
+console.log('Public decks expose only card IDs and initialization state. Edits still require the code.');

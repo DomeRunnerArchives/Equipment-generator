@@ -24,12 +24,35 @@ function lock(){
  if(d.status)msg.scrollIntoView({block:"center"});
  }catch(e){msg.textContent=e.message+' Check the deck before repeating a draw.'}finally{busy=false}
  };
- const unlock=button('Open or refresh deck',()=>submit('view'));
+ const unlock=button('Unlock editing',()=>submit('view'));
  code.addEventListener('keydown',e=>{if(e.key==='Enter')unlock.click()});
- root.replaceChildren(h('h2',{},'Gang tactics'),h('div',{class:'row'},label('Campaign code',code),unlock,button('Lock',lock)),msg,area);
- function render(d){
+ const display=h('div',{'aria-live':'polite'}), editor=h('details',{},h('summary',{},'Manage tactics'),h('div',{class:'row'},label('Campaign code',code),unlock,button('Lock',lock)),msg,area);
+ root.replaceChildren(h('h2',{},'Gang tactics'),display,editor);
+ let unlocked=false,revision=0;
+ function showCards(d){
  const cards=d.owned.map(id=>{const [group,name,when,what,source]=catalog[id];return h('details',{open:!!d.status},h('summary',{},name+' · '+group),h('strong',{},when),h('p',{},what),h('small',{},source))});
- area.replaceChildren(h('h3',{},d.initialized?cards.length+' recorded tactics':'Create starting deck'),...cards);
+ display.replaceChildren(h('h3',{},d.initialized?cards.length+(cards.length===1?' recorded tactic':' recorded tactics'):'Starting deck not yet generated'),...cards);
+ }
+ async function loadCards(){
+ if(!SS.validId(id)||unlocked)return;
+ const current=++revision;
+ display.textContent='Loading tactics…';
+ try{
+ const response=await fetch(endpoint+'?id='+encodeURIComponent(id),{cache:'no-store'});
+ if(!response.ok)throw Error();
+ const d=await response.json();
+ if(!unlocked&&revision===current)showCards(d);
+ }catch{
+ if(!unlocked&&revision===current)display.replaceChildren('Unable to load tactics. ',button('Retry',loadCards));
+ }
+ }
+ loadCards();
+ function render(d){
+ unlocked=true;
+ showCards(d);
+ unlock.textContent='Refresh deck';
+ area.replaceChildren();
+ if(!d.initialized)area.append(h('h3',{},'Create starting deck'));
  const action=select(d.initialized?[['champion','Add or promote a Champion'],['leader','Add a Leader'],['develop','Develop Tactics · post-cycle']]:[['start','Starting roster']]);
  const cycle=select(Array.from({length:10},(_,i)=>[i+1,'Cycle '+(i+1)]));
  cycle.value=String(d.history.find(x=>x.cycle)?.cycle||1);
@@ -59,5 +82,5 @@ function lock(){
  area.append(h('details',{},h('summary',{},'Recent awards and Discord status'),d.history.map(e=>h('p',{},e.created_at+' UTC · '+e.reason+(e.cycle?' · Cycle '+e.cycle:'')+' · '+e.status))));
  }
 }
-addEventListener('hashchange',lock);addEventListener('pagehide',lock);lock();
+addEventListener('hashchange',lock);addEventListener('pagehide',()=>root.replaceChildren());addEventListener('pageshow',e=>{if(e.persisted)lock()});lock();
 })();
