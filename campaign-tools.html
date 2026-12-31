@@ -102,6 +102,10 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
 .result-panel{margin-top:24px;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:6px;background:var(--panel);padding:20px;scroll-margin-top:14px}.result-heading p{margin:4px 0 18px}.report-territory{padding:16px;border:1px solid var(--line);border-radius:5px;background:var(--raise);margin:16px 0}.report-territory p{margin:6px 0 12px}.report-territory label{margin-top:12px}.report-publish{border-top:1px solid var(--line);padding-top:16px}.report-publish .row{margin-top:12px;justify-content:space-between}.report-publish .row p{margin:0;flex:1 1 220px}.report-publish .actions{justify-content:flex-start}.result-receipt{border:1px solid var(--gold);padding:12px;color:var(--gold);font-weight:600;border-radius:5px;margin-bottom:16px}.report-publish #brStatus{overflow-wrap:anywhere}.result-panel input:disabled,.result-panel select:disabled{opacity:.85}.result-panel .battle-gang h3{overflow-wrap:anywhere}
 @media(max-width:700px){.result-panel{padding:14px}.report-publish .actions button{flex:1 1 100%}}
 @media print{.result-panel{background:#fff;border:1px solid #aaa;break-before:page}.result-panel .battle-gang,.report-territory{background:#fff}.result-panel select,.result-panel input{color:#111;background:white;border:0;padding:2px}}
+/* Lasting Injury reference: use the existing campaign panels and colour palette. */
+.injury-panel{margin-top:18px}.injury-panel .injury-source{margin-top:0}.injury-panel .injury-note{margin:0 0 12px}.injury-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}.injury-controls label{flex:1 1 160px;max-width:260px}.injury-table th:first-child{width:76px}.injury-table th:nth-child(2){width:25%}.injury-table td:last-child{white-space:normal}.injury-table th,.injury-table td{padding:12px 9px;overflow-wrap:break-word}.injury-table td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--gold);font-weight:700}.injury-table tr[data-selected="true"]{background:var(--raise);outline:1px solid var(--gold);outline-offset:-1px}.injury-table tr[data-selected="true"] td:first-child{background:var(--gold);color:var(--ink)}.injury-panel .out strong{color:var(--gold)}.injury-panel .out p{margin:4px 0 0}
+@media(max-width:480px){.injury-table{font-size:.87rem;table-layout:fixed}.injury-table th:first-child{width:51px}.injury-table th:nth-child(2){width:30%}.injury-table td,.injury-table th{padding:10px 5px}.injury-controls label{max-width:none}.injury-controls button{flex:1 1 115px}}
+@media print{.injury-table tr{break-inside:avoid}.injury-panel{border:0;padding:0}.injury-table td:last-child{white-space:normal}}
 </style><link rel="stylesheet" href="./campaign-art.css?v=1">
 </head>
 <body>
@@ -172,8 +176,21 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
 <datalist id="gangL"></datalist><datalist id="terrL"></datalist>
 <div id="viewP" hidden>
  <h2 id="pTitle"></h2>
- <p class="row"><button id="tabA">After a battle</button><button id="tabB">End of a cycle</button><button id="reset">Start over</button></p>
- <div class="walk"><ol class="steps" id="steps"></ol><section class="step" id="step" tabindex="-1"></section></div>
+ <p class="row" aria-label="Post-battle tools"><button id="tabA" type="button" aria-pressed="true">After a battle</button><button id="tabI" type="button" aria-pressed="false">Injury table</button><button id="tabB" type="button" aria-pressed="false">End of a cycle</button><button id="reset" type="button">Start over</button></p>
+ <div class="walk" id="walkPanel"><ol class="steps" id="steps"></ol><section class="step" id="step" tabindex="-1"></section></div>
+ <section class="step injury-panel" id="injuryPanel" hidden>
+  <p class="soft injury-source">2026 Skirmish Core Rulebook · p. 78</p>
+  <p>When a fighter goes Out of Action, the opposing player rolls D66 once and records the lasting effect on the roster. Repeat an existing injury's effects; ignore only any part that cannot apply (such as a characteristic beyond its limits).</p>
+  <div class="roll noprint">
+   <p class="injury-note">Roll here with a campaign witness. If no witness is present, roll in the Discord roll channel instead and look up that result below.</p>
+   <div class="injury-controls"><label>Look up D66 result<select id="injuryRoll"><option value="">Choose result</option></select></label><button class="main" id="injuryDie" type="button">Roll D66</button></div>
+   <div class="out" id="injuryOutput" role="status" aria-live="polite"></div>
+  </div>
+  <table class="injury-table" aria-label="Lasting Injury D66 reference">
+   <thead><tr><th scope="col">D66</th><th scope="col">Injury</th><th scope="col">Effect</th></tr></thead>
+   <tbody id="injuryRows"></tbody>
+  </table>
+ </section>
 </div>
 <p class="soft" style="margin-top:32px">Fan-made campaign aid. Rules are summarised; the rulebook wins any disagreement. Page numbers are the printed pages of the 2026 Core Rulebook.</p>
 </main>
@@ -558,8 +575,48 @@ const PARTS=[{t:"After every battle",pg:"86–87",s:[
  ["Visit the Trading Post",()=>{const out=h("p",{role:"status"});sync=()=>out.replaceChildren(h("strong",{},`${num("lead")*2+num("champ")} Trade Points`)," to spend this cycle. Unspent points are lost.");sync();return[p("Recruit models, and buy or sell equipment."),ul("Your own Equipment List is always open. The Trading Post needs at least one fighter who took the Visit Trading Post action.","Trading Post items cost credits and Trade Points.","Exclusive items must be on the model's own Equipment List.","Stash items sell for half their value, rounded up, with a minimum of 5 credits."),h("div",{class:"roll"},h("div",{class:"setup"},field("lead","Leaders who visited","number",{min:"0"}),field("champ","Champions who visited","number",{min:"0"})),out)]}],
  ["Share out equipment",()=>[p("Move weapons and wargear between your models and the Stash."),ul("Exclusive items can only go to models whose own Equipment List includes them.","A model with more than three weapons needs a Model Card for each equipment set."),MM()]],
  ["Final clean-up",()=>[p("Clear every Recovery box, then delete dead, destroyed and retired models."),MM(),p("That's the cycle finished.")]]]}];
+const INJURIES=[
+ [11,11,"Lesson Learnt","Gain D3 XP."],
+ [12,12,"Eternal Enmity","Gain Hatred (X), where X is the enemy gang's type."],
+ [13,13,"Bitter Enmity","Gain Hatred (X) against the specific gang responsible."],
+ [14,14,"Personal Enmity","Gain Hatred (X) against the specific enemy model responsible. If no enemy model's action caused the injury, use Bitter Enmity instead."],
+ [15,15,"Horrid Scars","Gain the Fearsome condition."],
+ [16,16,"Impressive Scars","Increase Leadership by 1."],
+ [21,26,"Out Cold","No persistent injury; the fighter is out for the rest of this battle."],
+ [31,46,"Grievous Wound","Enter Recovery."],
+ [51,51,"Eye Injury","Recovery; Ballistic Skill -1."],
+ [52,52,"Hand Injury","Recovery; Weapon Skill -1."],
+ [53,53,"Hobbled","Recovery; Movement -1."],
+ [54,54,"Spinal Injury","Recovery; Strength -1."],
+ [55,55,"Enfeebled","Recovery; Toughness -1."],
+ [56,56,"Head Injury","Recovery; Leadership -1."],
+ [61,62,"Captured","The fighter is captured; resolve according to the post-battle capture rules (p. 86)."],
+ [63,65,"Critical Injury","Requires successful treatment at the Doc during the post-cycle sequence (p. 88), or the fighter dies."],
+ [66,66,"Memorable Death","The fighter dies immediately and cannot be saved by the Doc. If an enemy model caused the injury, award that model 1 additional XP."]
+];
+const validD66=n=>Number.isInteger(n)&&Math.floor(n/10)>=1&&Math.floor(n/10)<=6&&n%10>=1&&n%10<=6;
+const injuryFor=n=>validD66(n)?INJURIES.find(([lo,hi])=>n>=lo&&n<=hi):undefined;
+function renderInjury(n){
+ const row=injuryFor(n);
+ $("injuryRows").replaceChildren(...INJURIES.map(([lo,hi,title,effect])=>h("tr",{"data-selected":lo===row?.[0]?"true":"false"},h("td",{},lo===hi?String(lo):lo+"–"+hi),h("td",{},h("strong",{},title)),h("td",{},effect))));
+ if(row){
+  $("injuryRoll").value=String(n);
+  $("injuryOutput").replaceChildren(h("span",{class:"die"},String(n)),h("div",{},h("strong",{},row[2]),h("p",{},row[3])));
+ }else{$("injuryRoll").value="";$("injuryOutput").replaceChildren()}
+}
+function setInjuryMode(){
+ $("pTitle").textContent="Lasting Injury Table";
+ $("walkPanel").hidden=true;$("injuryPanel").hidden=false;$("reset").hidden=true;
+ for(const id of ["tabA","tabI","tabB"]){$(id).className=id==="tabI"?"main":"";$(id).setAttribute("aria-pressed",id==="tabI"?"true":"false")}
+}
+$("injuryRoll").replaceChildren(h("option",{value:""},"Choose result"),...Array.from({length:36},(_,i)=>{const n=(Math.floor(i/6)+1)*10+i%6+1;return h("option",{value:String(n)},String(n))}));
+$("injuryRoll").onchange=()=>renderInjury(Number($("injuryRoll").value));
+$("injuryDie").onclick=()=>renderInjury(die(6)*10+die(6));
+renderInjury(0);
 const key=i=>P.part+":"+i;
 function walk(focus){
+ $("walkPanel").hidden=false;$("injuryPanel").hidden=true;$("reset").hidden=false;
+ $("tabI").className="";$("tabI").setAttribute("aria-pressed","false");
  sync=()=>{};const part=PARTS[P.part],i=Math.min(P.at[P.part]||0,part.s.length-1),n=part.s.length,done=part.s.filter((_,k)=>P.done[key(k)]).length;
  $("pTitle").textContent=`${part.t}: ${done} of ${n} steps done`;
  $("tabA").className=P.part?"":"main";$("tabB").className=P.part?"main":"";$("tabA").setAttribute("aria-pressed",!P.part);$("tabB").setAttribute("aria-pressed",!!P.part);
@@ -569,13 +626,13 @@ function walk(focus){
  $("step").replaceChildren(h("h2",{},part.s[i][0]),h("p",{class:"soft"},`Step ${i+1} of ${n} · Core Rulebook pp. ${part.pg}`),...part.s[i][1](),h("label",{class:"check",style:"margin-top:18px"},c,"This step is done"),h("div",{class:"ctl"},h("button",{onclick:()=>go(i-1),...(i?{}:{disabled:""})},"Back"),h("button",{class:"main",onclick:()=>{P.done[key(i)]=true;if(last){saveP();walk(true)}else go(i+1)}},last?"Finish":"Done, next step")));
  if(focus){$("step").focus({preventScroll:true});if(innerWidth<701){const b=$("steps").children[i];$("steps").scrollLeft=b.offsetLeft-20}if($("pTitle").getBoundingClientRect().top<0)$("pTitle").scrollIntoView()}
 }
-const part=x=>{P.part=x;saveP();walk()};
-$("tabA").onclick=()=>part(0);$("tabB").onclick=()=>part(1);
+const part=x=>{P.part=x;saveP();walk();history.replaceState(null,"","#post-battle")};
+$("tabA").onclick=()=>part(0);$("tabI").onclick=()=>{setInjuryMode();history.replaceState(null,"","#post-battle-injuries")};$("tabB").onclick=()=>part(1);
 let arm=0;$("reset").onclick=e=>{if(!arm){e.target.textContent="Tap again to clear all ticks";arm=setTimeout(()=>{arm=0;$("reset").textContent="Start over"},4000);return}clearTimeout(arm);arm=0;e.target.textContent="Start over";const x=P.part;P=fresh();P.part=x;saveP();walk()};
 
 function view(v){$("viewT").hidden=v!=="t";$("viewS").hidden=v!=="s";$("viewP").hidden=v!=="p";$("navS").setAttribute("aria-current",v==="s");$("navP").setAttribute("aria-current",v==="p")}
-$("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("navP").onclick=()=>{view("p");history.replaceState(null,"","#post-battle")};
-function route(){const t=decT(location.hash);if(EMBED){if(t){T=t;prevT=null;sharedDraw=true;showT();tsay("This draw came from a shared link. Save it on this device to use its House territories in scenarios.")}view("t");return}if(t||location.hash==="#territories"){location.replace("./loot.html"+location.hash);return}const sc=decode(location.hash);if(sc&&!brBusy)open(sc);view(location.hash==="#post-battle"?"p":"s")}
+$("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("navP").onclick=()=>{view("p");walk();history.replaceState(null,"","#post-battle")};
+function route(){const t=decT(location.hash);if(EMBED){if(t){T=t;prevT=null;sharedDraw=true;showT();tsay("This draw came from a shared link. Save it on this device to use its House territories in scenarios.")}view("t");return}if(t||location.hash==="#territories"){location.replace("./loot.html"+location.hash);return}const sc=decode(location.hash);if(sc&&!brBusy)open(sc);if(location.hash==="#post-battle-injuries"){view("p");setInjuryMode()}else if(location.hash==="#post-battle"){view("p");walk()}else view("s")}
 const oldT=decT("#"+(load("ss-territories-v1")||""));if(oldT)T=oldT;
 showT();renderHouseRollers();
 if(!EMBED){drawNames();walk();const old=decode("#"+(load("ss-scenario-v2")||load("ss-scenario-v1")||""));if(old)open(old)}
