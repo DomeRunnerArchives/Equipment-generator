@@ -122,7 +122,12 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
    <label>Territory at stake<select id="terr"></select></label>
   </div>
   <p class="soft">Choose the role and tactics from each gang’s own roster. Only choose House tactics if that gang is eligible. You can select tactics before or after rolling the scenario.</p>
-  <div class="battle-gangs" id="names"></div>
+  <details><summary>Use recorded campaign decks</summary>
+<p>Load both gangs to limit choices to owned tactics. The lower-rated gang gains one selection per full 200 credits of difference.</p>
+<button id="fetchRosters">Load campaign gangs</button>
+<div class="setup"><label>Gang 1<select id="deckGang0"></select></label><label>Gang 2<select id="deckGang1"></select></label><label>Campaign code<input id="deckCode" type="password" autocomplete="off"></label></div>
+<div class="row"><button id="loadDecks">Use both decks</button><button id="clearDecks">Return to manual selection</button></div><p id="deckStatus" role="status"></p></details>
+<div class="battle-gangs" id="names"></div>
   <div class="row"><button class="main" id="go">Roll scenario</button><button id="jumpResult" hidden>Enter battle results</button></div>
  </div>
  <div class="brief" id="brief" hidden aria-live="polite"></div>
@@ -178,6 +183,7 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
 <div id="viewP" hidden>
  <h2 id="pTitle"></h2>
  <p class="row" aria-label="Post-battle tools"><button id="tabA" type="button" aria-pressed="true">After a battle</button><button id="tabI" type="button" aria-pressed="false">Injury table</button><button id="tabB" type="button" aria-pressed="false">End of a cycle</button><button id="reset" type="button">Start over</button></p>
+ <p class="noprint"><a href="./gangs.html">Manage gang tactics</a> · Open your roster and enter the campaign code to record a Leader or Champion award, or a completed Develop Tactics action at cycle end.</p>
  <div class="walk" id="walkPanel"><ol class="steps" id="steps"></ol><section class="step" id="step" tabindex="-1"></section></div>
  <section class="step injury-panel" id="injuryPanel" hidden>
   <p class="soft injury-source">2026 Skirmish Core Rulebook · p. 78</p>
@@ -363,15 +369,54 @@ const CARD_INDEX=new Map(TACTIC_GROUPS.flatMap(g=>g.cards.map((card,i)=>[g.key+i
 const cardName=id=>CARD_INDEX.get(id)?.card[0]||"Not yet selected";
 const gname=i=>(S.names[i]||"").trim()||"Gang "+(i+1);
 const roleName=r=>r==="a"?"Attacker":r==="d"?"Defender":"Role not recorded";
-const MAX_TACTICS=5;
+const MAX_TACTICS=24;
+const deckStatus=$("deckStatus");
+let rosterList=[];
+$("fetchRosters").onclick=async()=>{
+ deckStatus.textContent="Loading campaign gangs…";
+ try{
+ rosterList=SS.gangs((await SS.campaign(true)).data);
+ for(const i of [0,1]){
+ const sel=$("deckGang"+i);
+ sel.replaceChildren(h("option",{value:""},"Choose gang"),...rosterList.map(g=>h("option",{value:g.id},g.name+" · "+g.rating+" cr")));
+ sel.value=rosterList.find(g=>g.name===draft[i].name)?.id||"";
+ }
+ deckStatus.textContent="Select both opponents and enter the campaign code.";
+ }catch(e){deckStatus.textContent=e.message}
+};
+$("loadDecks").onclick=async()=>{
+ if(reportLocked()){deckStatus.textContent="This battle is locked.";return}
+ const ids=[0,1].map(i=>$("deckGang"+i).value),code=$("deckCode").value;
+ if(!code||!ids[0]||!ids[1]||ids[0]===ids[1]){deckStatus.textContent="Choose two different gangs and enter the code.";return}
+ $("deckCode").value="";$("loadDecks").disabled=true;deckStatus.textContent="Checking both decks…";
+ try{
+ const pair=await Promise.all(ids.map(async id=>{
+ const r=await fetch("https://equipment-generator.domerunnerarchives.workers.dev/tactics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,id,action:"battle"})});
+ const d=await r.json();if(!r.ok)throw Error(d.error);
+ if(!d.initialized)throw Error("Create the starting deck for "+d.name+" in Campaign Gangs first.");
+ return d;
+ }));
+ if(reportLocked())return;
+ draft=pair.map((d,i)=>{
+ const limit=Math.min(d.owned.length,1+Math.max(0,Math.floor((Number(pair[1-i].rating)-Number(d.rating))/200)||0));
+ return {name:d.name,role:draft[i].role,owned:d.owned,limit,cards:Array(limit).fill("")};
+ });
+ drawNames();fit();deckStatus.textContent=draft.map(g=>g.name+" may select up to "+g.limit).join(" · ");
+ }catch(e){deckStatus.textContent=e.message}finally{$("loadDecks").disabled=false}
+};
+$("clearDecks").onclick=()=>{
+ if(reportLocked())return;
+ draft=draft.map(g=>({name:g.name,role:g.role,cards:[""]}));drawNames();fit();deckStatus.textContent="Manual selection restored.";
+};
+
 let draft=[{name:"",role:"a",cards:[""]},{name:"",role:"d",cards:[""]}];
 function draftState(){return {names:draft.map(g=>g.name),roles:draft.map(g=>g.role),tac:draft.map(g=>g.cards.slice())}}
 function roleSelect(i){return $("role"+i)}
 function updateRoles(i,v){draft[i].role=v;draft[1-i].role=v==="a"?"d":"a";roleSelect(1-i).value=draft[1-i].role;fit()}
 function refreshTacticOptions(i){const g=draft[i];[...$("slots"+i).querySelectorAll("select")].forEach((sel,k)=>{[...sel.options].forEach(o=>{o.disabled=!!o.value&&g.cards.some((v,j)=>j!==k&&v===o.value)})})}
-function drawSlots(i){const g=draft[i];$("slots"+i).replaceChildren(...g.cards.map((value,k)=>{const sel=h("select",{"aria-label":`Gang ${i+1} tactic ${k+1}`,onchange:()=>{g.cards[k]=sel.value;refreshTacticOptions(i);fit()}},h("option",{value:""},"Choose a tactic"),TACTIC_GROUPS.map(group=>h("optgroup",{label:group.label},group.cards.map((c,n)=>h("option",{value:group.key+n},c[0])))));sel.value=value;return h("label",{},`Tactic ${k+1}`,sel)}));refreshTacticOptions(i)}
+function drawSlots(i){const g=draft[i];$("slots"+i).replaceChildren(...g.cards.map((value,k)=>{const sel=h("select",{"aria-label":`Gang ${i+1} tactic ${k+1}`,onchange:()=>{g.cards[k]=sel.value;refreshTacticOptions(i);fit()}},h("option",{value:""},"Choose a tactic"),TACTIC_GROUPS.map(group=>h("optgroup",{label:group.label},group.cards.flatMap((c,n)=>!g.owned||g.owned.includes(group.key+n)?[h("option",{value:group.key+n},c[0])]:[]))));sel.value=value;return h("label",{},`Tactic ${k+1}`,sel)}));refreshTacticOptions(i)}
 function drawNames(){
- $("names").replaceChildren(...draft.map((g,i)=>{const inp=h("input",{maxlength:"60",placeholder:"Optional",list:"gangL",oninput:()=>{g.name=inp.value;fit()}});inp.value=g.name;const role=h("select",{id:"role"+i,"aria-label":`Gang ${i+1} role`,onchange:()=>updateRoles(i,role.value)},h("option",{value:"a"},"Attacker"),h("option",{value:"d"},"Defender"));role.value=g.role;const count=h("select",{"aria-label":`Gang ${i+1} number of tactics`,onchange:()=>{const n=+count.value;g.cards=Array.from({length:n},(_,k)=>g.cards[k]||"");drawSlots(i);fit()}},Array.from({length:MAX_TACTICS+1},(_,n)=>h("option",{value:n},String(n))));count.value=String(g.cards.length);return h("section",{class:"battle-gang",c:col(i),"aria-label":`Gang ${i+1} setup`},h("h3",{},`Gang ${i+1}`),h("label",{},`Gang ${i+1} name`,inp),h("div",{class:"setup"},h("label",{},"Role",role),h("label",{},"Tactics to bring",count)),h("div",{id:"slots"+i,class:"tactic-slots"}))}));draft.forEach((_,i)=>drawSlots(i))
+ $("names").replaceChildren(...draft.map((g,i)=>{const inp=h("input",{maxlength:"60",placeholder:"Optional",list:"gangL",oninput:()=>{g.name=inp.value;fit()}});inp.readOnly=!!g.owned;inp.value=g.name;const role=h("select",{id:"role"+i,"aria-label":`Gang ${i+1} role`,onchange:()=>updateRoles(i,role.value)},h("option",{value:"a"},"Attacker"),h("option",{value:"d"},"Defender"));role.value=g.role;const count=h("select",{"aria-label":`Gang ${i+1} number of tactics`,onchange:()=>{const n=+count.value;g.cards=Array.from({length:n},(_,k)=>g.cards[k]||"");drawSlots(i);fit()}},Array.from({length:(g.limit??MAX_TACTICS)+1},(_,n)=>h("option",{value:n},String(n))));count.value=String(g.cards.length);return h("section",{class:"battle-gang",c:col(i),"aria-label":`Gang ${i+1} setup`},h("h3",{},`Gang ${i+1}`),h("label",{},`Gang ${i+1} name`,inp),h("div",{class:"setup"},h("label",{},"Role",role),h("label",{},"Tactics to bring",count)),h("div",{id:"slots"+i,class:"tactic-slots"}))}));draft.forEach((_,i)=>drawSlots(i))
 }
 function rollAll(){S={reportId:crypto.randomUUID(),dep:die(6),obj:die(6),crew:die(6),vis:die(6),dark:$("dark").checked,side:[die(6),die(6)],...draftState(),terr:stakeValue($("terr").value),side2:[]};show()}
 function fit(){if(!S||S.side.length!==2||reportLocked())return;Object.assign(S,draftState(),{dark:$("dark").checked,terr:stakeValue($("terr").value)});show()}
@@ -677,5 +722,6 @@ if(EMBED&&window.parent!==window){const resize=()=>window.parent.postMessage({ty
 </script>
 </body>
 </html>
+
 
 
