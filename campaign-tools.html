@@ -98,12 +98,16 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
 .battle-gang .setup{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
 .tactic-slots{display:grid;gap:10px}.tactic-slots select{max-width:100%}.role-tag{display:inline-block;font-size:.8rem;font-weight:600;margin:0 0 4px;color:var(--c,var(--gold))}.chosen-tactic{border-top:1px solid var(--line);padding-top:12px}.battle-gang select:focus-visible{outline-offset:1px}
 @media(max-width:700px){.battle-gangs{grid-template-columns:1fr}.battle-gang{padding:12px}}
+
+.result-panel{margin-top:24px;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:6px;background:var(--panel);padding:20px;scroll-margin-top:14px}.result-heading p{margin:4px 0 18px}.report-territory{padding:16px;border:1px solid var(--line);border-radius:5px;background:var(--raise);margin:16px 0}.report-territory p{margin:6px 0 12px}.report-territory label{margin-top:12px}.report-publish{border-top:1px solid var(--line);padding-top:16px}.report-publish .row{margin-top:12px;justify-content:space-between}.report-publish .row p{margin:0;flex:1 1 220px}.report-publish .actions{justify-content:flex-start}.result-receipt{border:1px solid var(--gold);padding:12px;color:var(--gold);font-weight:600;border-radius:5px;margin-bottom:16px}.report-publish #brStatus{overflow-wrap:anywhere}.result-panel input:disabled,.result-panel select:disabled{opacity:.85}.result-panel .battle-gang h3{overflow-wrap:anywhere}
+@media(max-width:700px){.result-panel{padding:14px}.report-publish .actions button{flex:1 1 100%}}
+@media print{.result-panel{background:#fff;border:1px solid #aaa;break-before:page}.result-panel .battle-gang,.report-territory{background:#fff}.result-panel select,.result-panel input{color:#111;background:white;border:0;padding:2px}}
 </style><link rel="stylesheet" href="./campaign-art.css?v=1">
 </head>
 <body>
 <main>
 <header><h1>The Sundered Steps</h1><p>Battle tools for Necromunda</p></header>
-<nav class="campaign-nav" aria-label="Campaign tools"><a href="./index.html">Standings</a><a href="./gangs.html">Gangs</a><button id="navS">Scenario generator</button><button id="navP">Post-battle walkthrough</button><a href="./loot.html">Random generators</a></nav>
+<nav class="campaign-nav" aria-label="Campaign tools"><a href="./index.html">Standings</a><a href="./gangs.html">Gangs</a><button id="navS">Battle report</button><button id="navP">Post-battle walkthrough</button><a href="./loot.html">Random generators</a></nav>
 
 <div id="viewS">
  <div class="noprint">
@@ -114,13 +118,25 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
   </div>
   <p class="soft">Choose the role and tactics from each gang’s own roster. Only choose House tactics if that gang is eligible. You can select tactics before or after rolling the scenario.</p>
   <div class="battle-gangs" id="names"></div>
-  <button class="main" id="go">Roll scenario</button>
+  <div class="row"><button class="main" id="go">Roll scenario</button><button id="jumpResult" hidden>Enter battle results</button></div>
  </div>
  <div class="brief" id="brief" hidden aria-live="polite"></div>
  <div class="noprint" id="share" hidden>
   <p class="row actions" style="margin-top:18px"><button id="cpT">Copy for Discord</button><button id="cpL">Copy link</button><button id="prt">Print or save as PDF</button></p>
  </div>
  <p class="msg noprint" id="msg" role="status"></p>
+ <section id="battleResult" class="result-panel" hidden>
+  <div class="result-heading"><h2>Battle results</h2><p class="soft">Complete this together at the end of the battle. Only one player should publish the official report.</p></div>
+  <div id="reportFields"></div>
+  <div id="reportReceipt" class="result-receipt" hidden></div>
+  <div class="noprint report-publish">
+   <div id="reportCodeWrap"><label>Campaign access code<input id="reportCode" type="password" maxlength="256" autocomplete="off" placeholder="Enter campaign code"></label></div>
+   <div class="row"><p id="reportConnection" class="soft" role="status"></p><button id="brCheck" type="button">Recheck connection</button></div>
+   <div class="row actions"><button id="publishReport" class="main" type="button" disabled>Publish battle report</button><button id="copyReport" type="button" disabled>Copy battle report</button><button id="brRetry" type="button" hidden>Unlock retry after checking Discord</button></div>
+   <p id="brStatus" class="msg" role="status"></p>
+   <p class="soft">This posts results to the battle-report Discord channel. Update Munda Manager and the territory register separately. Drafts and confirmation are saved on this device.</p>
+  </div>
+ </section>
 </div>
 
 <div id="viewT" hidden>
@@ -321,8 +337,8 @@ function drawSlots(i){const g=draft[i];$("slots"+i).replaceChildren(...g.cards.m
 function drawNames(){
  $("names").replaceChildren(...draft.map((g,i)=>{const inp=h("input",{maxlength:"60",placeholder:"Optional",list:"gangL",oninput:()=>{g.name=inp.value;fit()}});inp.value=g.name;const role=h("select",{id:"role"+i,"aria-label":`Gang ${i+1} role`,onchange:()=>updateRoles(i,role.value)},h("option",{value:"a"},"Attacker"),h("option",{value:"d"},"Defender"));role.value=g.role;const count=h("select",{"aria-label":`Gang ${i+1} number of tactics`,onchange:()=>{const n=+count.value;g.cards=Array.from({length:n},(_,k)=>g.cards[k]||"");drawSlots(i);fit()}},Array.from({length:MAX_TACTICS+1},(_,n)=>h("option",{value:n},String(n))));count.value=String(g.cards.length);return h("section",{class:"battle-gang",c:col(i),"aria-label":`Gang ${i+1} setup`},h("h3",{},`Gang ${i+1}`),h("label",{},`Gang ${i+1} name`,inp),h("div",{class:"setup"},h("label",{},"Role",role),h("label",{},"Tactics to bring",count)),h("div",{id:"slots"+i,class:"tactic-slots"}))}));draft.forEach((_,i)=>drawSlots(i))
 }
-function rollAll(){S={dep:die(6),obj:die(6),crew:die(6),vis:die(6),dark:$("dark").checked,side:[die(6),die(6)],...draftState(),terr:stakeValue($("terr").value),side2:[]};show()}
-function fit(){if(!S||S.side.length!==2)return;Object.assign(S,draftState(),{dark:$("dark").checked,terr:stakeValue($("terr").value)});show()}
+function rollAll(){S={reportId:crypto.randomUUID(),dep:die(6),obj:die(6),crew:die(6),vis:die(6),dark:$("dark").checked,side:[die(6),die(6)],...draftState(),terr:stakeValue($("terr").value),side2:[]};show()}
+function fit(){if(!S||S.side.length!==2||reportLocked())return;Object.assign(S,draftState(),{dark:$("dark").checked,terr:stakeValue($("terr").value)});show()}
 function encode(){return"s2="+encodeURIComponent(JSON.stringify(S))}
 function validScenario(s){
  if(!s||![s.dep,s.obj,s.crew,s.vis].every(n=>Number.isInteger(n)&&n>=1&&n<=6)||typeof s.dark!=="boolean"||!Array.isArray(s.side)||s.side.length<2||s.side.length>6||!s.side.every(n=>Number.isInteger(n)&&n>=1&&n<=6))return null;
@@ -330,7 +346,7 @@ function validScenario(s){
  if(!Array.isArray(s.names)||s.names.length!==n||s.names.some(x=>typeof x!=="string"||x.length>60)||!Array.isArray(s.roles)||s.roles.length!==n||s.roles.some(x=>!["a","d",""].includes(x))||n===2&&!(s.roles.includes("a")&&s.roles.includes("d"))||!Array.isArray(s.tac)||s.tac.length!==n||s.tac.some(a=>!Array.isArray(a)||a.length>MAX_TACTICS||a.some(x=>typeof x!=="string"||(x!==""&&!CARD_INDEX.has(x)))||new Set(a.filter(Boolean)).size!==a.filter(Boolean).length))return null;
  if(!Array.isArray(s.side2)||![0,n].includes(s.side2.length)||s.side2.some(x=>!Number.isInteger(x)||x<1||x>6))return null;
  const terr=stakeValue(s.terr);if(s.terr&&!terr)return null;
- return{dep:s.dep,obj:s.obj,crew:s.crew,vis:s.vis,dark:s.dark,side:s.side,names:s.names,roles:s.roles,tac:s.tac,terr,side2:s.side2};
+ return{reportId:typeof s.reportId==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s.reportId)?s.reportId:crypto.randomUUID(),dep:s.dep,obj:s.obj,crew:s.crew,vis:s.vis,dark:s.dark,side:s.side,names:s.names,roles:s.roles,tac:s.tac,terr,side2:s.side2};
 }
 function decode(hash){try{if(hash.startsWith("#s2="))return validScenario(JSON.parse(decodeURIComponent(hash.slice(4))));const m=/^#s=([1-6])-([1-6])-([1-6])-([1-6])-([01])-([1-6]{2,6})-([1-6._]+)(?:&t=(\d{1,2}|[EOG][1-6]-[1-9]\d{0,4}))?(?:&j=([1-6]{2,6}))?(?:&n=(.*))?$/.exec(hash);if(!m)return null;const side=[...m[6]].map(Number),rolls=m[7].split("_").map(x=>x.split(".").map(Number));if(rolls.some(a=>a.some(r=>!/^[1-6]{2}$/.test(r))))return null;const nm=(m[10]||"").split(",").map(x=>decodeURIComponent(x).slice(0,60));return validScenario({dep:+m[1],obj:+m[2],crew:+m[3],vis:+m[4],dark:m[5]==="1",side,tac:rolls.map(a=>a.map(r=>"g"+tacIdx(r))),terr:m[8]?stakeValue(m[8]):0,side2:[...(m[9]||"")].map(Number),names:side.map((_,i)=>nm[i]||""),roles:side.map((_,i)=>side.length===2?(i===0?"a":"d"):"")})}catch{return null}}
 function map(n){
@@ -356,17 +372,106 @@ function show(){
  const tt=S.terr?territoryTitle(S.terr):"",visNote=tt==="Generatorium"?"Power Glow cancels this: the Generatorium at stake means the Visibility rule has no effect.":tt==="Mine Workings"?"Mine Dust Clouds also sets Visibility (18\"). The rules don't say which applies, so agree it before the battle.":null;
  if(S.dark){const v=R.visibility.list[S.vis-1];parts.push(h("section",{class:"part"},line("Visibility · p. "+R.visibility.page,S.vis,v[0],()=>{S.vis=die(6);show()}),h("p",{},`Models can't see targets more than ${v[1]}" away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9"; these don't stack.`),visNote?h("p",{},h("strong",{},visNote)):null))}
  parts.push(h("section",{class:"part"},h("p",{class:"soft",style:"margin:0 0 12px"},`Side jobs, p. ${R.side.page}. Choose tactics from your own roster; each works once per battle.`),h("div",{class:"gangs"},S.side.map((r,i)=>{const j=R.side.list[r-1];return h("div",{class:"gang",c:col(i)},h("h3",{},gname(i)+" · "+roleName(S.roles[i])),h("div",{class:"item"},line("Side job",r,j[0],()=>{S.side[i]=S.side2.length?dieNot(S.side2[i]):die(6);show()},col(i)),h("p",{},j[1])),S.side2.length?h("div",{class:"item"},line("Extra side job from the Bounty Den",S.side2[i],R.side.list[S.side2[i]-1][0],()=>{S.side2[i]=dieNot(r);show()},col(i)),h("p",{},R.side.list[S.side2[i]-1][1])):null,h("div",{class:"item"},h("h3",{},`Chosen tactics (${S.tac[i].filter(Boolean).length}/${S.tac[i].length})`),S.tac[i].length?S.tac[i].map((id,k)=>{const e=CARD_INDEX.get(id);return h("div",{class:"item chosen-tactic"},h("span",{class:"kind"},`Tactic ${k+1}${e?" · "+e.group+" · "+e.source:""}`),h("h3",{},cardName(id)),e?h("p",{},h("strong",{},"When: "),e.card[1]+"."):null,e?h("p",{},e.card[2]):null)}):h("p",{class:"soft"},"No tactics selected for this battle.")))}))));
- $("brief").replaceChildren(...parts);$("brief").hidden=$("share").hidden=false;store("ss-scenario-v2",encode())
+ $("brief").replaceChildren(...parts);$("brief").hidden=$("share").hidden=false;store("ss-scenario-v2",encode());syncReport()
 }
 function asText(){const R=RULES,o=["**Sundered Steps battle**",S.names.map((_,i)=>`${gname(i)} (${roleName(S.roles[i])})`).join(" vs "),`Deployment: ${R.deployment.list[S.dep-1][0]} (${S.dep})`,`Objective: ${R.objective.list[S.obj-1][0]} (${S.obj})`,`Crew: ${R.crew.list[S.crew-1][0]} (${S.crew})`];if(S.terr){const e=tinfo(S.terr);o.splice(2,0,`Territory at stake: ${tname(S.terr)}`,houseKey(S.terr)?e[1]+": "+e[2]:`Applies to all gangs: ${e[1]}. ${e[2].replace(" Both are rolled below.","")}`)}if(S.dark){const tt=S.terr?territoryTitle(S.terr):"";if(tt==="Generatorium")o.push("Visibility: cancelled by Power Glow (Generatorium).");else{if(tt==="Mine Workings")o.push("Mine Dust Clouds: Visibility (18\"). Agree which visibility rule applies before the battle.");o.push(`Visibility rolled: ${R.visibility.list[S.vis-1][0]}, ${R.visibility.list[S.vis-1][1]}"`)}}S.side.forEach((r,i)=>o.push(`${gname(i)} (${roleName(S.roles[i])}): ${R.side.list[r-1][0]}${S.side2.length?" and "+R.side.list[S.side2[i]-1][0]:""}; tactics ${S.tac[i].map(t=>CARD_INDEX.has(t)?`${cardName(t)} (${CARD_INDEX.get(t).group})`:"Not yet selected").join(", ")||"None"}`));return o.join("\n")}
 async function copy(t,out,ok){try{await navigator.clipboard.writeText(t);out.textContent=ok}catch{const a=h("textarea",{readonly:"",rows:"6",style:"width:100%","aria-label":"Text to copy"});a.value=t;out.replaceChildren("Copy this text: ",a);a.select()}}
 const link=()=>location.href.split("#")[0]+"#"+encode();
-$("go").onclick=()=>{rollAll();$("brief").scrollIntoView({block:"start"})};
+$("go").onclick=()=>{if(brBusy)return;if(BR&&BR.status==="draft"&&reportStarted()&&!confirm("Start a new battle? The current draft is saved on this device, but this creates a different battle report."))return;$("reportCode").value="";rollAll();$("brief").scrollIntoView({block:"start"})};
 $("dark").onchange=$("terr").onchange=fit;
 $("cpT").onclick=()=>copy(asText()+"\n"+link(),$("msg"),"Copied. Paste it into Discord.");
 $("cpL").onclick=()=>copy(link(),$("msg"),"Link copied. It opens this exact scenario.");
 $("prt").onclick=()=>window.print();
-function open(s){S=s;draft=[0,1].map(i=>({name:s.names[i]||"",role:s.roles[i]||(i===0?"a":"d"),cards:s.tac[i].slice()}));$("dark").checked=s.dark;terrSelect();drawNames();show()}
+function open(s){const saved=load("ss-battle-result-v1:"+s.reportId);if(saved&&["published","uncertain","sending"].includes(saved.status)&&saved.scenario){const locked=validScenario(saved.scenario);if(locked?.reportId===s.reportId)s=locked}S=s;draft=[0,1].map(i=>({name:s.names[i]||"",role:s.roles[i]||(i===0?"a":"d"),cards:s.tac[i].slice()}));$("dark").checked=s.dark;terrSelect();drawNames();show()}
+
+/* ---------- Battle result and Discord publishing ---------- */
+const REPORT_BASE="https://equipment-generator.domerunnerarchives.workers.dev/battle-report";
+const brKey=()=>"ss-battle-result-v1:"+S.reportId;
+let BR=null,brBusy=false,reportReady=null,readyPromise=null;
+const dayLocal=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+const blankReport=()=>({id:S.reportId,status:"draft",names:S.names.slice(),winner:"",kills:["",""],jobResults:[{},{}],terr:S.terr,owner:"",otherOwner:"",cycle:"",date:dayLocal(),receipt:null});
+const brSave=()=>{if(BR)store("ss-battle-result-v1:"+BR.id,BR)};
+const jobsFor=i=>[S.side[i],...(S.side2.length?[S.side2[i]]:[])];
+const reportLocked=()=>brBusy||BR?.status==="published"||BR?.status==="uncertain"||BR?.status==="sending";
+const reportStarted=()=>BR&&Boolean(BR.winner||BR.owner||BR.kills.some(x=>x!=="")||BR.jobResults.some(j=>Object.keys(j).length));
+function reportField(label,tag,attrs,children,value,onChange){const el=h(tag,attrs,children);el.value=value??"";el.addEventListener(tag==="select"?"change":"input",()=>{onChange(el.value);brSave();updateReportControls()});return h("label",{},label,el)}
+const opts=(arr)=>arr.map(([v,l])=>h("option",{value:v},l));
+function syncReport(){
+ if(!S||S.side.length!==2){BR=null;$("battleResult").hidden=true;$("jumpResult").hidden=true;$("go").disabled=$("dark").disabled=$("terr").disabled=false;$("go").textContent="Roll scenario";return}
+ if(!BR||BR.id!==S.reportId){const saved=load(brKey());BR=saved?.id===S.reportId&&Array.isArray(saved.kills)&&Array.isArray(saved.jobResults)&&Array.isArray(saved.names)?saved:blankReport();if(BR.status==="sending"){BR.status="uncertain";brSave()}}
+ if(!reportLocked()){
+  if(BR.names.some((name,i)=>name!==S.names[i])){BR.names=S.names.slice();BR.winner="";BR.kills=["",""];BR.jobResults=[{},{}];BR.owner="";BR.otherOwner=""}
+  if(BR.terr!==S.terr){BR.terr=S.terr;BR.owner="";BR.otherOwner=""}
+  BR.jobResults=BR.jobResults.map((j,i)=>Object.fromEntries(jobsFor(i).filter(r=>["yes","no"].includes(j[r])).map(r=>[r,j[r]])));
+  brSave();
+ }
+ drawReport();if(reportReady===null&&!readyPromise)checkReportConnection();
+}
+function drawReport(){
+ $("battleResult").hidden=false;$("jumpResult").hidden=false;
+ const gangOpts=[["", "Select winner"],["a",gname(0)],["b",gname(1)],["draw","Draw"]],ownerOpts=[["","Select final owner"],["a",gname(0)],["b",gname(1)],["unclaimed","Unclaimed"],["other","Other gang / existing owner"]];
+ $("reportFields").replaceChildren(
+  h("div",{class:"setup"},reportField("Battle date","input",{type:"date",id:"brDate"},null,BR.date,x=>BR.date=x),reportField("Campaign cycle (optional)","select",{id:"brCycle"},opts([["","Not specified"],...Array.from({length:10},(_,i)=>[String(i+1),"Cycle "+(i+1)])]),BR.cycle,x=>BR.cycle=x),reportField("Battle result","select",{id:"brWinner",required:""},opts(gangOpts),BR.winner,x=>BR.winner=x)),
+  h("div",{class:"battle-gangs"},[0,1].map(i=>h("section",{class:"battle-gang",c:col(i)},h("span",{class:"role-tag"},roleName(S.roles[i])),h("h3",{},gname(i)),reportField("Enemies taken Out of Action","input",{id:"brKills"+i,type:"number",min:"0",max:"999",step:"1",inputmode:"numeric",placeholder:"0",required:""},null,BR.kills[i],x=>BR.kills[i]=x),h("div",{class:"tactic-slots",style:"margin-top:12px"},jobsFor(i).map((r,k)=>reportField((k?"Extra side job: ":"Side job: ")+RULES.side.list[r-1][0],"select",{id:`brJob${i}-${r}`,required:""},opts([["","Select outcome"],["yes","Completed"],["no","Not completed"]]),BR.jobResults[i][r]||"",x=>BR.jobResults[i][r]=x)))))),
+  h("div",{class:"report-territory"},h("h3",{},"Territory outcome"),S.terr?h("p",{},tname(S.terr)):h("p",{class:"soft"},"No territory was at stake."),S.terr?reportField("Who owns this territory after the battle?","select",{id:"brOwner",required:""},opts(ownerOpts),BR.owner,x=>{BR.owner=x;if(x!=="other"){BR.otherOwner="";$("brOtherOwner").value=""}$("brOtherWrap").hidden=x!=="other"}):null,S.terr?h("div",{id:"brOtherWrap",...(BR.owner==="other"?{}:{hidden:""})},reportField("Name of other owner","input",{id:"brOtherOwner",maxlength:"60",list:"gangL",placeholder:"Gang name"},null,BR.otherOwner,x=>BR.otherOwner=x)):null)
+ );
+ updateReportControls();
+}
+const validName=s=>typeof s==="string"&&s.trim().length>0&&s.trim().length<=60&&!/[\r\n\u0000-\u001f\u007f|]/.test(s);
+function reportError(){
+ if(!S||S.names.length!==2)return "Generate a two-gang scenario first.";
+ if(!S.names.every(validName)||S.names[0].trim().toLowerCase()===S.names[1].trim().toLowerCase())return "Enter two different gang names in the battle setup.";
+ if(!["a","b","draw"].includes(BR.winner))return "Select the winner or draw.";
+ if(BR.kills.some(x=>!/^\d{1,3}$/.test(String(x))||+x>999))return "Enter the number of enemies taken Out of Action by each gang (zero is valid).";
+ if(jobsFor(0).some(r=>!["yes","no"].includes(BR.jobResults[0][r]))||jobsFor(1).some(r=>!["yes","no"].includes(BR.jobResults[1][r])))return "Mark every side job as completed or not completed.";
+ if(S.terr&&(!["a","b","unclaimed","other"].includes(BR.owner)||BR.owner==="other"&&!validName(BR.otherOwner)))return "Select the final owner of the contested territory.";
+ if(S.tac.some(a=>a.some(t=>!t)))return "Complete every tactics selection, or reduce the number of tactics to bring.";
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(BR.date||""))return "Enter the battle date.";
+ return "";
+}
+function reportPayload(){
+ const R=RULES,visibility=S.dark?(territoryTitle(S.terr)==="Generatorium"?"Cancelled by Generatorium":`${R.visibility.list[S.vis-1][0]} (${R.visibility.list[S.vis-1][1]} inches)`+(territoryTitle(S.terr)==="Mine Workings"?"; Mine Dust Clouds also applies":"")):"Normal";
+ return {id:S.reportId,date:BR.date,cycle:BR.cycle?+BR.cycle:null,winner:BR.winner,deployment:R.deployment.list[S.dep-1][0],objective:R.objective.list[S.obj-1][0],crew:R.crew.list[S.crew-1][0],visibility,gangs:S.names.map((name,i)=>({name:name.trim(),role:roleName(S.roles[i]),outOfAction:+BR.kills[i],jobs:jobsFor(i).map(r=>({name:R.side.list[r-1][0],completed:BR.jobResults[i][r]==="yes"})),tactics:S.tac[i].map(cardName)})),territory:S.terr?{name:tname(S.terr),owner:BR.owner,otherOwner:BR.owner==="other"?BR.otherOwner.trim():""}:null};
+}
+const winnerText=p=>p.winner==="draw"?"Draw":p.gangs[p.winner==="a"?0:1].name+" wins";
+const ownerText=p=>!p.territory?"No territory at stake":p.territory.owner==="unclaimed"?"Unclaimed":p.territory.owner==="other"?p.territory.otherOwner:p.gangs[p.territory.owner==="a"?0:1].name;
+function reportCopyText(p){return ["**SUNDERED STEPS — BATTLE REPORT**",`${p.date}${p.cycle?" · Cycle "+p.cycle:""}`,`${p.gangs[0].name} vs ${p.gangs[1].name}`,`Result: ${winnerText(p)}`,`Scenario: ${p.deployment} / ${p.objective} / ${p.crew}`,`Visibility: ${p.visibility}`,`Territory: ${p.territory?.name||"None"} · Final owner: ${ownerText(p)}`,...p.gangs.map(g=>`${g.name} (${g.role}) — Enemies Out of Action: ${g.outOfAction}\nSide jobs: ${g.jobs.map(j=>j.name+" — "+(j.completed?"Completed":"Not completed")).join("; ")}\nTactics: ${g.tactics.join(", ")||"None"}`),"Battle ID: "+p.id].join("\n")}
+function updateReportControls(){
+ if(!S||!BR)return;
+ const locked=reportLocked(),error=reportError(),code=$("reportCode").value.trim();
+ $("reportFields").querySelectorAll("input,select").forEach(el=>el.disabled=locked);
+ $("names").querySelectorAll("input,select").forEach(el=>el.disabled=locked);$("dark").disabled=$("terr").disabled=locked;
+ $("brief").querySelectorAll("button").forEach(el=>el.disabled=locked);
+ $("go").disabled=brBusy;$("go").textContent=locked?"Roll a new battle":"Roll scenario";
+ $("publishReport").disabled=locked||!!error||!code||reportReady!==true;
+ $("copyReport").disabled=!!error;
+ $("reportCode").disabled=locked;$("reportCodeWrap").hidden=BR.status==="published";
+ $("brRetry").hidden=BR.status!=="uncertain";
+ $("reportConnection").textContent=reportReady===true?"Discord report channel connected.":reportReady===false?"Discord report channel not connected. Ask the Arbiter to configure the webhook, then recheck.":"Checking the Discord report connection…";
+ $("brCheck").disabled=!!readyPromise;
+ const msg=$("brStatus");if(BR.status==="published"){msg.textContent="Published to Discord · Report ID: "+BR.id+(BR.receipt?.discordMessageId?" · Message ID: "+BR.receipt.discordMessageId:"");$("reportReceipt").hidden=false;$("reportReceipt").textContent="Official report confirmed. Update Munda Manager and the territory register separately."}
+ else if(BR.status==="uncertain"){msg.textContent="Publication could not be confirmed. Do not send again until the Arbiter has checked Discord for this Battle ID: "+BR.id;$("reportReceipt").hidden=true}
+ else if(brBusy){msg.textContent="Publishing to Discord… please do not leave this page.";$("reportReceipt").hidden=true}
+ else{msg.textContent=error||(!code?"Enter the campaign access code to publish.":reportReady!==true?"The Discord channel must be connected before publishing.":"Ready to publish. One player should submit after both agree on the results.");$("reportReceipt").hidden=true}
+}
+async function checkReportConnection(){if(readyPromise)return readyPromise;reportReady=null;readyPromise=(async()=>{try{const res=await fetch(REPORT_BASE+"/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});const dat=await res.json();reportReady=res.ok&&dat.ready===true}catch{reportReady=false}finally{readyPromise=null;updateReportControls()}})();updateReportControls();return readyPromise}
+$("jumpResult").onclick=()=>$("battleResult").scrollIntoView({block:"start",behavior:"smooth"});
+$("brCheck").onclick=checkReportConnection;
+$("reportCode").oninput=updateReportControls;
+$("copyReport").onclick=()=>{if(!reportError())copy(reportCopyText(reportPayload()),$("brStatus"),"Battle report copied. This does not publish it to Discord.")};
+$("brRetry").onclick=()=>{if(BR?.status==="uncertain"&&confirm("Only unlock a retry if the Arbiter has verified that this Battle ID was not posted to Discord. Continue?")){BR.status="draft";brSave();updateReportControls()}};
+$("publishReport").onclick=async()=>{
+ if(brBusy||reportLocked()||reportError()||reportReady!==true||!$("reportCode").value.trim())return;
+ const p=reportPayload();if(!confirm(`Publish this battle report to the campaign Discord channel?\n${p.gangs[0].name} vs ${p.gangs[1].name}\n${winnerText(p)}\nConfirm both players agree.`))return;
+ const code=$("reportCode").value;const id=BR.id;const latest=load(brKey());if(latest&&["sending","published","uncertain"].includes(latest.status)){BR=latest;drawReport();return}brBusy=true;BR.status="sending";BR.scenario=JSON.parse(JSON.stringify(S));brSave();updateReportControls();
+ let message="";try{
+  const response=await fetch(REPORT_BASE,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,report:p}),signal:AbortSignal.timeout(20000)});
+  let data;try{data=await response.json()}catch{throw Error("Unreadable response")}
+  if(response.ok&&data.id===id&&typeof data.discordMessageId==="string"&&data.discordMessageId){BR.status="published";BR.receipt=data;$("reportCode").value=""}
+  else if([400,401,403,413,415,503].includes(response.status)){BR.status="draft";message=data.error||"Report was not accepted. Check your entries."}
+  else throw Error(data.error||"Missing confirmation");
+ }catch{BR.status="uncertain"}finally{brBusy=false;brSave();updateReportControls();if(message)$("brStatus").textContent=message}
+};
 
 /* ---------- Territory draw ---------- */
 let prevT=null,sharedDraw=false,knownHouses=new Map(),poolChoices=new Map();
@@ -447,7 +552,7 @@ const PARTS=[{t:"After every battle",pg:"86–87",s:[
  ["Clean house",()=>[p("Delete dead fighters and destroyed vehicles from the roster."),ul("If you had a model on the table at the end, a dead fighter's equipment goes to your Stash. If not, it is lost.","You can also retire models now. Whether their equipment is kept depends on their type."),MM()]],
  ["Report results",()=>{const out=h("p",{class:"msg",role:"status"}),win=h("select",{onchange:()=>{P.f.win=win.value;saveP()}});
   sync=()=>{const v=[["draw","Draw"],["a",P.f.a||"Gang 1"],["b",P.f.b||"Gang 2"]];win.replaceChildren(...v.map(([x,t])=>h("option",{value:x},t)));win.value=P.f.win||"draw"};sync();
-  return[p("Send this to the Arbiter so the campaign can be updated."),h("div",{class:"setup"},field("a","Gang 1","text",{maxlength:"60"}),field("b","Gang 2","text",{maxlength:"60"}),h("label",{},"Winner",win),field("terr","Territory won","text",{maxlength:"80",placeholder:"None",list:"terrL"}),field("ka","Enemies gang 1 took Out","number",{min:"0"}),field("kb","Enemies gang 2 took Out","number",{min:"0"})),h("button",{class:"main",onclick:()=>{const a=P.f.a||"Gang 1",b=P.f.b||"Gang 2",w=P.f.win;copy(`**Battle result**\n${a} vs ${b}\nWinner: ${w==="a"?a:w==="b"?b:"Draw"}\nTerritory won: ${P.f.terr||"None"}\nTaken Out of Action: ${a} ${num("ka")}, ${b} ${num("kb")}`,out,"Copied. Paste it into Discord.")}},"Copy for Discord"),out]}]]},
+  return[p("Publish the official result using the Battle report tab. You can also use this quick copy form to send a manual report to the Arbiter."),h("div",{class:"setup"},field("a","Gang 1","text",{maxlength:"60"}),field("b","Gang 2","text",{maxlength:"60"}),h("label",{},"Winner",win),field("terr","Territory won","text",{maxlength:"80",placeholder:"None",list:"terrL"}),field("ka","Enemies gang 1 took Out","number",{min:"0"}),field("kb","Enemies gang 2 took Out","number",{min:"0"})),h("button",{class:"main",onclick:()=>{const a=P.f.a||"Gang 1",b=P.f.b||"Gang 2",w=P.f.win;copy(`**Battle result**\n${a} vs ${b}\nWinner: ${w==="a"?a:w==="b"?b:"Draw"}\nTerritory won: ${P.f.terr||"None"}\nTaken Out of Action: ${a} ${num("ka")}, ${b} ${num("kb")}`,out,"Copied. Paste it into Discord.")}},"Copy for Discord"),out]}]]},
 {t:"End of a cycle",pg:"88–93",s:[
  ["Post-cycle actions",()=>{const boost=h("select",{},[0,1,2,3,4,5].map(n=>h("option",{value:n},n?`+${n} (${n*50} credits)`:"None")));
   return[p("Each model can take one action, in any order you like. Models in Recovery or with a Critical Injury or Critical Damage can't act."),H("Leaders and Champions"),ul("Medical Escort: take a Critically Injured fighter to the Doc for 30 credits. If nobody pays, they die.","Fit Bionics: pay 50 credits for each Lasting Injury removed from another fighter. Critical Injuries don't qualify. That fighter can't act, and can't also get a Medical Escort.","Develop Tactics: add a new gang tactic to your roster.","Visit Trading Post: lets the gang buy there in Update Roster."),H("Everyone else"),ul("Train: any model gains 2 XP.",`Work Territory: Leaders, Champions, Gangers and Prospects earn ${RULES.workPay} credits each, up to ${RULES.maxWorkers} fighters.`,"Visit Chop Shop: a vehicle removes Lasting Damage, including Critical Damage, for 50 credits each."),H("Medical Escort roll"),p("Resolve this, bionics and the chop shop at the start of Update Roster."),roller("Roll Medical Escort (D6)",()=>{const r=die(6),t=r+(+boost.value);const b=+boost.value?` (rolled ${r}, +${boost.value})`:"";if(t===1)return[t,"Complications. The fighter dies."];if(t<4){const q=die(6);return[t,`Stabilised${b}. Second die is ${q}: apply Lasting Injury result 5${q} from the rulebook.`]}return[t,`Full recovery${b}. The fighter goes into Recovery with no lasting effect.`]},h("label",{style:"margin-bottom:12px"},"Better supplies, paid before rolling",boost))]}],
@@ -473,7 +578,7 @@ let arm=0;$("reset").onclick=e=>{if(!arm){e.target.textContent="Tap again to cle
 
 function view(v){$("viewT").hidden=v!=="t";$("viewS").hidden=v!=="s";$("viewP").hidden=v!=="p";$("navS").setAttribute("aria-current",v==="s");$("navP").setAttribute("aria-current",v==="p")}
 $("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("navP").onclick=()=>{view("p");history.replaceState(null,"","#post-battle")};
-function route(){const t=decT(location.hash);if(EMBED){if(t){T=t;prevT=null;sharedDraw=true;showT();tsay("This draw came from a shared link. Save it on this device to use its House territories in scenarios.")}view("t");return}if(t||location.hash==="#territories"){location.replace("./loot.html"+location.hash);return}const sc=decode(location.hash);if(sc)open(sc);view(location.hash==="#post-battle"?"p":"s")}
+function route(){const t=decT(location.hash);if(EMBED){if(t){T=t;prevT=null;sharedDraw=true;showT();tsay("This draw came from a shared link. Save it on this device to use its House territories in scenarios.")}view("t");return}if(t||location.hash==="#territories"){location.replace("./loot.html"+location.hash);return}const sc=decode(location.hash);if(sc&&!brBusy)open(sc);view(location.hash==="#post-battle"?"p":"s")}
 const oldT=decT("#"+(load("ss-territories-v1")||""));if(oldT)T=oldT;
 showT();renderHouseRollers();
 if(!EMBED){drawNames();walk();const old=decode("#"+(load("ss-scenario-v2")||load("ss-scenario-v1")||""));if(old)open(old)}
@@ -483,4 +588,5 @@ if(EMBED&&window.parent!==window){const resize=()=>window.parent.postMessage({ty
 </script>
 </body>
 </html>
+
 

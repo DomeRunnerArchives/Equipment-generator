@@ -23,10 +23,44 @@ async function equalCode(a,b){const [x,y]=await Promise.all([digest(a),digest(b)
 function safeGang(s){return typeof s==="string"&&s.trim().length>0&&s.trim().length<=80&&!/[\r\n\u0000-\u001f\u007f|]/.test(s)}
 function webhookURL(secret){try{const u=new URL(secret);if(u.origin!=="https://discord.com"||!/^\/api(?:\/v\d+)?\/webhooks\/\d+\/[\w-]+$/.test(u.pathname)||u.username||u.password||u.hash)return null;u.search="wait=true";return u}catch{return null}}
 const md=s=>String(s).replace(/[\\`*_~|>]/g,"\\$&");
+// Battle report publication is separate from all loot routes and secrets.
+const reportUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const clean=(s,max=100)=>typeof s==="string"&&s.trim().length>0&&s.length<=max&&!/[\r\n\u0000-\u001f\u007f|]/.test(s);
+const allowed=new Set(["Attacker","Defender"]);
+function validBattle(p){
+ if(!p||typeof p!=="object"||typeof p.id!=="string"||!reportUUID.test(p.id)||typeof p.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(p.date)||!Number.isFinite(Date.parse(p.date))||new Date(p.date).toISOString().slice(0,10)!==p.date||p.cycle!==null&&(!Number.isInteger(p.cycle)||p.cycle<1||p.cycle>10)||!["a","b","draw"].includes(p.winner))return false;
+ if(![p.deployment,p.objective,p.crew].every(x=>clean(x,80))||!clean(p.visibility,160)||!Array.isArray(p.gangs)||p.gangs.length!==2)return false;
+ if(p.gangs.some(g=>!g||!clean(g.name,60)||!allowed.has(g.role)||!Number.isInteger(g.outOfAction)||g.outOfAction<0||g.outOfAction>999||!Array.isArray(g.jobs)||g.jobs.length<1||g.jobs.length>2||g.jobs.some(j=>!j||!clean(j.name,80)||typeof j.completed!=="boolean")||new Set(g.jobs.map(j=>j.name)).size!==g.jobs.length||!Array.isArray(g.tactics)||g.tactics.length>36||g.tactics.some(t=>!clean(t,80))||new Set(g.tactics).size!==g.tactics.length))return false;
+ if(p.gangs[0].name.trim().toLowerCase()===p.gangs[1].name.trim().toLowerCase()||p.gangs[0].role===p.gangs[1].role)return false;
+ if(p.territory!==null&&(!p.territory||!clean(p.territory.name,150)||!["a","b","unclaimed","other"].includes(p.territory.owner)||(p.territory.owner==="other"&&!clean(p.territory.otherOwner,60))))return false;
+ return true;
+}
+const reportWinner=p=>p.winner==="draw"?"Draw":p.gangs[p.winner==="a"?0:1].name+" wins";
+const reportOwner=p=>!p.territory?"No territory at stake":p.territory.owner==="unclaimed"?"Unclaimed":p.territory.owner==="other"?p.territory.otherOwner:p.gangs[p.territory.owner==="a"?0:1].name;
+function discordBattle(p){
+ const fields=[{name:"Battle date",value:p.date,inline:true},{name:"Cycle",value:p.cycle?String(p.cycle):"Not specified",inline:true},{name:"Result",value:md(reportWinner(p)),inline:false},{name:"Scenario",value:[`Deployment: ${md(p.deployment)}`,`Objective: ${md(p.objective)}`,`Crew: ${md(p.crew)}`,`Visibility: ${md(p.visibility)}`].join("\n"),inline:false},{name:"Territory outcome",value:p.territory?`${md(p.territory.name)}\nFinal owner: ${md(reportOwner(p))}`:"No territory at stake",inline:false}];
+ for(const g of p.gangs){fields.push({name:md(g.name)+" · "+g.role,value:`Enemies taken Out of Action: **${g.outOfAction}**\n${g.jobs.map(j=>`Side job: ${md(j.name)} — ${j.completed?"Completed":"Not completed"}`).join("\n")}\nTactics: ${g.tactics.length?g.tactics.map(md).join(", "):"None"}`.slice(0,1024),inline:false})}
+ return {allowed_mentions:{parse:[]},embeds:[{title:"SUNDERED STEPS — BATTLE REPORT",description:md(p.gangs[0].name)+" vs "+md(p.gangs[1].name),color:0xc5a05b,fields,timestamp:new Date().toISOString(),footer:{text:"Battle ID: "+p.id+" • Report v1"}}]};
+}
+async function battleReport(request,env,url){
+ const weaponHook=webhookURL(env.DISCORD_WEBHOOK_URL),hook=webhookURL(env.BATTLE_REPORT_WEBHOOK_URL);
+ const ready=Boolean(hook&&(!weaponHook||hook.pathname!==weaponHook.pathname)&&typeof env.CAMPAIGN_ACCESS_CODE==="string"&&env.CAMPAIGN_ACCESS_CODE.length>=7);
+ if(request.method==="GET"&&url.pathname==="/battle-report/health")return json({service:"Sundered Steps battle reports",version:"1.0",ready});
+ if(request.method!=="POST"||url.pathname!=="/battle-report")return json({error:"Not found"},404);
+ if(!ready)return json({error:"Battle report channel is not configured. Contact the Arbiter."},503);
+ if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"JSON required"},415);
+ let body;try{const raw=await request.text();if(raw.length>16000)return json({error:"Report too large"},413);body=JSON.parse(raw)}catch{return json({error:"Invalid report request"},400)}
+ if(!body||typeof body.code!=="string"||body.code.length>256||!await equalCode(body.code,env.CAMPAIGN_ACCESS_CODE))return json({error:"Invalid campaign access code"},401);
+ if(!validBattle(body.report))return json({error:"Incomplete or invalid battle report. Check the fields."},400);
+ const p=body.report,message=discordBattle(p);
+ try{const response=await fetch(hook.href,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(message),redirect:"manual"});if(!response.ok)return json({error:"Discord could not confirm this report. Check with the Arbiter before retrying.",id:p.id},502);const post=await response.json();if(typeof post?.id!=="string"||!post.id)return json({error:"Discord confirmation was incomplete. Check the channel before retrying.",id:p.id},502);return json({id:p.id,discordMessageId:post.id,stamp:new Date().toISOString()})}catch{return json({error:"Discord confirmation unavailable. Check the channel before retrying.",id:p.id},502)}
+}
+
 export default {async fetch(request,env){
   const url=new URL(request.url), requestOrigin=request.headers.get("Origin");
   if(requestOrigin&&requestOrigin!==origin)return json({error:"Origin not allowed"},403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
+  if(url.pathname==="/battle-report"||url.pathname==="/battle-report/health")return battleReport(request,env,url);
   const webhook=webhookURL(env.DISCORD_WEBHOOK_URL);
   const configured=Boolean(webhook&&typeof env.CAMPAIGN_ACCESS_CODE==="string"&&env.CAMPAIGN_ACCESS_CODE.length>=7);
   if(request.method==="GET"&&(url.pathname==="/"||url.pathname==="/health"))return json({service:"Sundered Steps loot",version:"5.8",ready:configured,pools:{5:pools[5].length,6:pools[6].length}});
@@ -50,3 +84,4 @@ export default {async fetch(request,env){
     return json({id,stamp,gang,number,name,cost,source,note,category,receipt,discordMessageId:post.id});
   }catch(e){const msg=String(e?.message||"").toLowerCase();const kind=/denied|forbidden|blocked|not allowed|policy|disallow/.test(msg)?"outbound request denied":/dns|resolve|enotfound|eai_again/.test(msg)?"DNS lookup failed":/certificate|tls|ssl/.test(msg)?"TLS connection failed":/timeout|timed out|abort/.test(msg)?"connection timed out":/redirect/.test(msg)?"redirect prevented":/connect|network|fetch failed|failed to fetch|socket|econn/.test(msg)?"network connection failed":"unclassified runtime error";return json({error:"Discord connection: "+kind+". Check the channel with the Arbiter before trying again.",rollId:id},502)}
 }};
+
