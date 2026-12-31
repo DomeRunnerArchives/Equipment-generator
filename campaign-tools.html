@@ -107,6 +107,11 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
 .injury-panel{margin-top:18px}.injury-panel .injury-source{margin-top:0}.injury-panel .injury-note{margin:0 0 12px}.injury-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}.injury-controls label{flex:1 1 160px;max-width:260px}.injury-table th:first-child{width:76px}.injury-table th:nth-child(2){width:25%}.injury-table td:last-child{white-space:normal}.injury-table th,.injury-table td{padding:12px 9px;overflow-wrap:break-word}.injury-table td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--gold);font-weight:700}.injury-table tr[data-selected="true"]{background:var(--raise);outline:1px solid var(--gold);outline-offset:-1px}.injury-table tr[data-selected="true"] td:first-child{background:var(--gold);color:var(--ink)}.injury-panel .out strong{color:var(--gold)}.injury-panel .out p{margin:4px 0 0}
 @media(max-width:480px){.injury-table{font-size:.87rem;table-layout:fixed}.injury-table th:first-child{width:51px}.injury-table th:nth-child(2){width:30%}.injury-table td,.injury-table th{padding:10px 5px}.injury-controls label{max-width:none}.injury-controls button{flex:1 1 115px}}
 @media print{.injury-table tr{break-inside:avoid}.injury-panel{border:0;padding:0}.injury-table td:last-child{white-space:normal}}
+#battleRewards table{table-layout:fixed}
+#battleRewards td,#battleRewards th{white-space:normal;overflow-wrap:anywhere}
+#battleRewards td strong{color:var(--gold)}
+#battleRewards .row{justify-content:space-between}
+@media(max-width:480px){#battleRewards table{font-size:.82rem}#battleRewards th,#battleRewards td{padding-right:3px}}
 </style><link rel="stylesheet" href="./campaign-art.css?v=2">
 </head>
 <body>
@@ -427,7 +432,7 @@ function validScenario(s){
  if(!Array.isArray(s.names)||s.names.length!==n||s.names.some(x=>typeof x!=="string"||x.length>60)||!Array.isArray(s.roles)||s.roles.length!==n||s.roles.some(x=>!["a","d",""].includes(x))||n===2&&!(s.roles.includes("a")&&s.roles.includes("d"))||!Array.isArray(s.tac)||s.tac.length!==n||s.tac.some(a=>!Array.isArray(a)||a.length>MAX_TACTICS||a.some(x=>typeof x!=="string"||(x!==""&&!CARD_INDEX.has(x)))||new Set(a.filter(Boolean)).size!==a.filter(Boolean).length))return null;
  if(!Array.isArray(s.side2)||![0,n].includes(s.side2.length)||s.side2.some(x=>!Number.isInteger(x)||x<1||x>6))return null;
  const terr=stakeValue(s.terr);if(s.terr&&!terr)return null;
- return{reportId:typeof s.reportId==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s.reportId)?s.reportId:crypto.randomUUID(),dep:s.dep,obj:s.obj,crew:s.crew,vis:s.vis,dark:s.dark,side:s.side,names:s.names,roles:s.roles,tac:s.tac,terr,side2:s.side2};
+ return{reportId:typeof s.reportId==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s.reportId)?s.reportId:crypto.randomUUID(),cycle:/^(?:[1-9]|10)$/.test(String(s.cycle))?String(s.cycle):"",dep:s.dep,obj:s.obj,crew:s.crew,vis:s.vis,dark:s.dark,side:s.side,names:s.names,roles:s.roles,tac:s.tac,terr,side2:s.side2};
 }
 function decode(hash){try{if(hash.startsWith("#s2="))return validScenario(JSON.parse(decodeURIComponent(hash.slice(4))));const m=/^#s=([1-6])-([1-6])-([1-6])-([1-6])-([01])-([1-6]{2,6})-([1-6._]+)(?:&t=(\d{1,2}|[EOG][1-6]-[1-9]\d{0,4}|N[1-6][1-6]-[1-9]\d{0,4}))?(?:&j=([1-6]{2,6}))?(?:&n=(.*))?$/.exec(hash);if(!m)return null;const side=[...m[6]].map(Number),rolls=m[7].split("_").map(x=>x.split(".").map(Number));if(rolls.some(a=>a.some(r=>!/^[1-6]{2}$/.test(r))))return null;const nm=(m[10]||"").split(",").map(x=>decodeURIComponent(x).slice(0,60));return validScenario({dep:+m[1],obj:+m[2],crew:+m[3],vis:+m[4],dark:m[5]==="1",side,tac:rolls.map(a=>a.map(r=>"g"+tacIdx(r))),terr:m[8]?stakeValue(m[8]):0,side2:[...(m[9]||"")].map(Number),names:side.map((_,i)=>nm[i]||""),roles:side.map((_,i)=>side.length===2?(i===0?"a":"d"):"")})}catch{return null}}
 function map(n){
@@ -445,17 +450,55 @@ function map(n){
  return h("div",{class:"map"},s,h("ul",{},key.map((k,i)=>h("li",{},h("span",{class:"sw",style:"background:"+col(ambushColors[i])}),k)),h("li",{class:"soft"},"Drawn for a 36\" table")))
 }
 function line(kind,roll,name,fn,c){return h("div",{class:"top",c:c||"var(--gold)"},h("span",{class:"die"},String(roll)),h("div",{class:"name"},h("span",{class:"kind"},kind),h("h3",{},name)),h("button",{class:"noprint",onclick:fn,"aria-label":"Re-roll "+kind+": "+name},"Re-roll"))}
+// Core Rulebook p. 123. The campaign extends each active phase to five cycles.
+const rewardPhases=[
+ {name:"Occupation",cycles:"1–5",die:"D3",rep:1},
+ {name:"Takeover",cycles:"6–10",die:"D6",rep:2}
+];
+const territoryLoss="Takeover only — a gang that loses control of a territory loses 1 Reputation, to a minimum of 1.";
+function rewardRows(cycle){
+ const phase=cycle?rewardPhases[Number(cycle)>5?1:0]:null;
+ const phases=phase?[phase]:rewardPhases;
+ return [
+ ["Result",...phases.map(p=>p.name+" · "+p.cycles)],
+ ["Winner",...phases.map(p=>["2"+p.die+" × 10 cr","+"+p.rep+" Rep"])],
+ ["Loser",...phases.map(p=>[p.die+" × 10 cr","0 Rep"])],
+ ["Draw (each)",...phases.map(p=>[p.die+" × 10 cr","0 Rep"])],
+ ["Side Job completed",...phases.map(p=>["+"+p.die+" × 10 cr","0 Rep"])]
+ ];
+}
+function rewardText(cycle){
+ const rows=rewardRows(cycle);
+ return ["Battle rewards",...rows[0].slice(1).map((name,i)=>name+" cycles — "+rows.slice(1).map(r=>r[0]+" "+r[i+1].join(", ")).join(" | ")),...(!cycle||+cycle>5?[territoryLoss]:[])];
+}
+function drawRewards(){
+ const panel=$("battleRewards");
+ if(!panel)return;
+ const cycle=BR?.cycle||"";
+ const [headers,...rows]=rewardRows(cycle);
+ const picker=BR?h("select",{id:"rewardCycle",onchange:e=>{
+ $("brCycle").value=e.target.value;
+ $("brCycle").dispatchEvent(new Event("change"));
+ }},h("option",{value:""},"Both phases"),...Array.from({length:10},(_,i)=>h("option",{value:i+1},"Cycle "+(i+1)))):null;
+ if(picker){picker.value=cycle;picker.disabled=reportLocked()}
+ panel.replaceChildren(h("div",{class:"row"},h("h2",{},"Battle rewards"),picker?h("label",{class:"noprint"},"Campaign cycle",picker):null),
+ h("table",{"aria-label":"Battle rewards by campaign cycle"},h("thead",{},h("tr",{},headers.map(t=>h("th",{scope:"col"},t)))),
+ h("tbody",{},rows.map(([label,...cells])=>h("tr",{},h("th",{scope:"row"},label),cells.map(([cr,rep])=>h("td",{},h("strong",{},cr),h("br"),rep)))))),
+ h("p",{class:"soft"},"Roll credits after the battle. Add the Side Job bonus to the result payout. Core Rulebook, p. 123."),
+ !cycle||+cycle>5?h("p",{},territoryLoss):null);
+}
+
 function show(){
  fitExtra();
  const R=RULES,one=(k,sk,label,by,extra)=>{const e=R[k].list[S[sk]-1];return h("section",{class:"part"},line(`${label} · p. ${R[k].page}`,S[sk],e[0],()=>{S[sk]=die(6);show()}),h("p",{},e[1]),R[k].tail?h("p",{},R[k].tail):null,extra,h("p",{class:"soft"},by))};
- const parts=[h("section",{class:"part"},h("h2",{},"Battle matchup"),S.side.length>2?h("p",{class:"soft"},"Archived multiplayer scenario. New scenarios use two gangs."):null,h("div",{class:"gangs"},S.names.map((_,i)=>h("div",{class:"gang",c:col(i)},h("span",{class:"role-tag"},roleName(S.roles[i])),h("h3",{},gname(i)))))),one("deployment","dep","Deployment","Rolled by the challenger."+(S.side.length>2?" The table covers two sides, so agree zones for the extra gangs.":""),map(S.dep)),one("objective","obj","Objective","Rolled by the challenger."),one("crew","crew","Crew","Rolled by the challenged player.")];
+ const parts=[h("section",{class:"part"},h("h2",{},"Battle matchup"),S.side.length>2?h("p",{class:"soft"},"Archived multiplayer scenario. New scenarios use two gangs."):null,h("div",{class:"gangs"},S.names.map((_,i)=>h("div",{class:"gang",c:col(i)},h("span",{class:"role-tag"},roleName(S.roles[i])),h("h3",{},gname(i)))))),one("deployment","dep","Deployment","Rolled by the challenger."+(S.side.length>2?" The table covers two sides, so agree zones for the extra gangs.":""),map(S.dep)),one("objective","obj","Objective","Rolled by the challenger."),h("section",{id:"battleRewards",class:"part"}),one("crew","crew","Crew","Rolled by the challenged player.")];
  if(S.terr){const e=tinfo(S.terr),house=houseInfo(S.terr);parts.unshift(h("section",{class:"part stake"},h("div",{class:"top"},h("span",{class:"die"},rollTitle(S.terr)),h("div",{class:"name"},h("span",{class:"kind"},sourceID(S.terr)+(house?" · Journal p. "+house.page:" · p. "+TR.page)),h("h3",{},territoryTitle(S.terr)))),house?houseDetail(S.terr,{reference:false}):h("div",{},h("p",{},h("strong",{},e[1]+": "),e[2]),h("p",{},h("strong",{},"Applies to: "),S.names.map((_,i)=>gname(i)).join(" and ")+ "."),h("p",{class:"soft"},"Boon: "+e[0]+"."))))}
  const tt=S.terr?territoryTitle(S.terr):"",visNote=tt==="Generatorium"?"Power Glow cancels this: the Generatorium at stake means the Visibility rule has no effect.":tt==="Mine Workings"?"Mine Dust Clouds also sets Visibility (18\"). The rules don't say which applies, so agree it before the battle.":null;
  if(S.dark){const v=R.visibility.list[S.vis-1];parts.push(h("section",{class:"part"},line("Visibility · p. "+R.visibility.page,S.vis,v[0],()=>{S.vis=die(6);show()}),h("p",{},`Models can't see targets more than ${v[1]}" away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9"; these don't stack.`),visNote?h("p",{},h("strong",{},visNote)):null))}
  parts.push(h("section",{class:"part"},h("p",{class:"soft",style:"margin:0 0 12px"},`Side jobs, p. ${R.side.page}. Choose tactics from your own roster; each works once per battle.`),h("div",{class:"gangs"},S.side.map((r,i)=>{const j=R.side.list[r-1];return h("div",{class:"gang",c:col(i)},h("h3",{},gname(i)+" · "+roleName(S.roles[i])),h("div",{class:"item"},line("Side job",r,j[0],()=>{S.side[i]=S.side2.length?dieNot(S.side2[i]):die(6);show()},col(i)),h("p",{},j[1])),S.side2.length?h("div",{class:"item"},line("Extra side job from the Bounty Den",S.side2[i],R.side.list[S.side2[i]-1][0],()=>{S.side2[i]=dieNot(r);show()},col(i)),h("p",{},R.side.list[S.side2[i]-1][1])):null,h("div",{class:"item"},h("h3",{},`Chosen tactics (${S.tac[i].filter(Boolean).length}/${S.tac[i].length})`),S.tac[i].length?S.tac[i].map((id,k)=>{const e=CARD_INDEX.get(id);return h("div",{class:"item chosen-tactic"},h("span",{class:"kind"},`Tactic ${k+1}${e?" · "+e.group+" · "+e.source:""}`),h("h3",{},cardName(id)),e?h("p",{},h("strong",{},"When: "),e.card[1]+"."):null,e?h("p",{},e.card[2]):null)}):h("p",{class:"soft"},"No tactics selected for this battle.")))}))));
- $("brief").replaceChildren(...parts);$("brief").hidden=$("share").hidden=false;store("ss-scenario-v2",encode());syncReport()
+ $("brief").replaceChildren(...parts);$("brief").hidden=$("share").hidden=false;syncReport();drawRewards();store("ss-scenario-v2",encode())
 }
-function asText(){const R=RULES,o=["**Sundered Steps battle**",S.names.map((_,i)=>`${gname(i)} (${roleName(S.roles[i])})`).join(" vs "),`Deployment: ${R.deployment.list[S.dep-1][0]} (${S.dep})`,`Objective: ${R.objective.list[S.obj-1][0]} (${S.obj})`,`Crew: ${R.crew.list[S.crew-1][0]} (${S.crew})`];if(S.terr){const e=tinfo(S.terr);o.splice(2,0,`Territory at stake: ${tname(S.terr)}`,houseKey(S.terr)?e[1]+": "+e[2]+"\nTerritory boons: "+e[0]+(houseInfo(S.terr).note?"\nCampaign note: "+houseInfo(S.terr).note:""):`Applies to all gangs: ${e[1]}. ${e[2].replace(" Both are rolled below.","")}`)}if(S.dark){const tt=S.terr?territoryTitle(S.terr):"";if(tt==="Generatorium")o.push("Visibility: cancelled by Power Glow (Generatorium).");else{if(tt==="Mine Workings")o.push("Mine Dust Clouds: Visibility (18\"). Agree which visibility rule applies before the battle.");o.push(`Visibility rolled: ${R.visibility.list[S.vis-1][0]}, ${R.visibility.list[S.vis-1][1]}"`)}}S.side.forEach((r,i)=>o.push(`${gname(i)} (${roleName(S.roles[i])}): ${R.side.list[r-1][0]}${S.side2.length?" and "+R.side.list[S.side2[i]-1][0]:""}; tactics ${S.tac[i].map(t=>CARD_INDEX.has(t)?`${cardName(t)} (${CARD_INDEX.get(t).group})`:"Not yet selected").join(", ")||"None"}`));return o.join("\n")}
+function asText(){const R=RULES,o=["**Sundered Steps battle**",S.names.map((_,i)=>`${gname(i)} (${roleName(S.roles[i])})`).join(" vs "),`Deployment: ${R.deployment.list[S.dep-1][0]} (${S.dep})`,`Objective: ${R.objective.list[S.obj-1][0]} (${S.obj})`,`Crew: ${R.crew.list[S.crew-1][0]} (${S.crew})`];if(S.terr){const e=tinfo(S.terr);o.splice(2,0,`Territory at stake: ${tname(S.terr)}`,houseKey(S.terr)?e[1]+": "+e[2]+"\nTerritory boons: "+e[0]+(houseInfo(S.terr).note?"\nCampaign note: "+houseInfo(S.terr).note:""):`Applies to all gangs: ${e[1]}. ${e[2].replace(" Both are rolled below.","")}`)}if(S.dark){const tt=S.terr?territoryTitle(S.terr):"";if(tt==="Generatorium")o.push("Visibility: cancelled by Power Glow (Generatorium).");else{if(tt==="Mine Workings")o.push("Mine Dust Clouds: Visibility (18\"). Agree which visibility rule applies before the battle.");o.push(`Visibility rolled: ${R.visibility.list[S.vis-1][0]}, ${R.visibility.list[S.vis-1][1]}"`)}}S.side.forEach((r,i)=>o.push(`${gname(i)} (${roleName(S.roles[i])}): ${R.side.list[r-1][0]}${S.side2.length?" and "+R.side.list[S.side2[i]-1][0]:""}; tactics ${S.tac[i].map(t=>CARD_INDEX.has(t)?`${cardName(t)} (${CARD_INDEX.get(t).group})`:"Not yet selected").join(", ")||"None"}`));o.push(...rewardText(BR?.cycle));return o.join("\n")}
 async function copy(t,out,ok){try{await navigator.clipboard.writeText(t);out.textContent=ok}catch{const a=h("textarea",{readonly:"",rows:"6",style:"width:100%","aria-label":"Text to copy"});a.value=t;out.replaceChildren("Copy this text: ",a);a.select()}}
 const link=()=>location.href.split("#")[0]+"#"+encode();
 $("go").onclick=()=>{if(brBusy)return;if(BR&&BR.status==="draft"&&reportStarted()&&!confirm("Start a new battle? The current draft is saved on this device, but this creates a different battle report."))return;$("reportCode").value="";rollAll();$("brief").scrollIntoView({block:"start"})};
@@ -470,7 +513,7 @@ const REPORT_BASE="https://equipment-generator.domerunnerarchives.workers.dev/ba
 const brKey=()=>"ss-battle-result-v1:"+S.reportId;
 let BR=null,brBusy=false,reportReady=null,readyPromise=null;
 const dayLocal=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
-const blankReport=()=>({id:S.reportId,status:"draft",names:S.names.slice(),winner:"",kills:["",""],jobResults:[{},{}],terr:S.terr,owner:"",otherOwner:"",cycle:"",date:dayLocal(),receipt:null});
+const blankReport=()=>({id:S.reportId,status:"draft",names:S.names.slice(),winner:"",kills:["",""],jobResults:[{},{}],terr:S.terr,owner:"",otherOwner:"",cycle:S.cycle||"",date:dayLocal(),receipt:null});
 const brSave=()=>{if(BR)store("ss-battle-result-v1:"+BR.id,BR)};
 const jobsFor=i=>[S.side[i],...(S.side2.length?[S.side2[i]]:[])];
 const reportLocked=()=>brBusy||BR?.status==="published"||BR?.status==="uncertain"||BR?.status==="sending";
@@ -486,13 +529,13 @@ function syncReport(){
   BR.jobResults=BR.jobResults.map((j,i)=>Object.fromEntries(jobsFor(i).filter(r=>["yes","no"].includes(j[r])).map(r=>[r,j[r]])));
   brSave();
  }
- drawReport();if(reportReady===null&&!readyPromise)checkReportConnection();
+ S.cycle=BR.cycle||"";drawReport();if(reportReady===null&&!readyPromise)checkReportConnection();
 }
 function drawReport(){
  $("battleResult").hidden=false;$("jumpResult").hidden=false;
  const gangOpts=[["", "Select winner"],["a",gname(0)],["b",gname(1)],["draw","Draw"]],ownerOpts=[["","Select final owner"],["a",gname(0)],["b",gname(1)],["unclaimed","Unclaimed"],["other","Other gang / existing owner"]];
  $("reportFields").replaceChildren(
-  h("div",{class:"setup"},reportField("Battle date","input",{type:"date",id:"brDate"},null,BR.date,x=>BR.date=x),reportField("Campaign cycle (optional)","select",{id:"brCycle"},opts([["","Not specified"],...Array.from({length:10},(_,i)=>[String(i+1),"Cycle "+(i+1)])]),BR.cycle,x=>BR.cycle=x),reportField("Battle result","select",{id:"brWinner",required:""},opts(gangOpts),BR.winner,x=>BR.winner=x)),
+  h("div",{class:"setup"},reportField("Battle date","input",{type:"date",id:"brDate"},null,BR.date,x=>BR.date=x),reportField("Campaign cycle (optional)","select",{id:"brCycle"},opts([["","Not specified"],...Array.from({length:10},(_,i)=>[String(i+1),"Cycle "+(i+1)])]),BR.cycle,x=>{BR.cycle=S.cycle=x;drawRewards();store("ss-scenario-v2",encode())}),reportField("Battle result","select",{id:"brWinner",required:""},opts(gangOpts),BR.winner,x=>BR.winner=x)),
   h("div",{class:"battle-gangs"},[0,1].map(i=>h("section",{class:"battle-gang",c:col(i)},h("span",{class:"role-tag"},roleName(S.roles[i])),h("h3",{},gname(i)),reportField("Enemies taken Out of Action","input",{id:"brKills"+i,type:"number",min:"0",max:"999",step:"1",inputmode:"numeric",placeholder:"0",required:""},null,BR.kills[i],x=>BR.kills[i]=x),h("div",{class:"tactic-slots",style:"margin-top:12px"},jobsFor(i).map((r,k)=>reportField((k?"Extra side job: ":"Side job: ")+RULES.side.list[r-1][0],"select",{id:`brJob${i}-${r}`,required:""},opts([["","Select outcome"],["yes","Completed"],["no","Not completed"]]),BR.jobResults[i][r]||"",x=>BR.jobResults[i][r]=x)))))),
   h("div",{class:"report-territory"},h("h3",{},"Territory outcome"),S.terr?h("p",{},tname(S.terr)):h("p",{class:"soft"},"No territory was at stake."),S.terr?reportField("Who owns this territory after the battle?","select",{id:"brOwner",required:""},opts(ownerOpts),BR.owner,x=>{BR.owner=x;if(x!=="other"){BR.otherOwner="";$("brOtherOwner").value=""}$("brOtherWrap").hidden=x!=="other"}):null,S.terr?h("div",{id:"brOtherWrap",...(BR.owner==="other"?{}:{hidden:""})},reportField("Name of other owner","input",{id:"brOtherOwner",maxlength:"60",list:"gangL",placeholder:"Gang name"},null,BR.otherOwner,x=>BR.otherOwner=x)):null)
  );
@@ -522,7 +565,7 @@ function updateReportControls(){
  const locked=reportLocked(),error=reportError(),code=$("reportCode").value.trim();
  $("reportFields").querySelectorAll("input,select").forEach(el=>el.disabled=locked);
  $("names").querySelectorAll("input,select").forEach(el=>el.disabled=locked);$("dark").disabled=$("terr").disabled=locked;
- $("brief").querySelectorAll("button").forEach(el=>el.disabled=locked);
+ $("brief").querySelectorAll("button,select").forEach(el=>el.disabled=locked);
  $("go").disabled=brBusy;$("go").textContent=locked?"Roll a new battle":"Roll scenario";
  $("publishReport").disabled=locked||!!error||!code||reportReady!==true;
  $("copyReport").disabled=!!error;
