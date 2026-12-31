@@ -145,11 +145,11 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
 
 <div id="viewT" hidden>
  <h2>Territory generators</h2>
- <p class="soft">Every gang starts with a Settlement and one randomly generated territory. Choose the neutral pool or an eligible House table before rolling. House territories are separate from the 32 neutral territories.</p>
+ <p class="soft">Every gang starts with a Settlement and one independently generated territory. Choose the General D66 table or an eligible House D6 table before rolling. Starting draws never remove a territory from the 32 campaign territories. Duplicate territory types are allowed; each has a unique ID.</p>
  <p class="soft noprint">The draw is saved on this device, not in Munda Manager. Share the link with the campaign and update official ownership in Munda Manager.</p>
  <section id="tSetup" class="noprint">
-  <h2>Campaign territory draw</h2>
-  <p class="soft">Import or enter names, then choose each gang's starting table. Gangs already in the register are not rolled again.</p>
+  <h2>Starting territory generator</h2>
+  <p class="soft">Import or enter names, then choose each gang's starting table. Each gang receives a Settlement plus one starting territory. Gangs already in the register are not rolled again.</p>
   <label>Gangs taking part, one per line<textarea id="tNames" rows="6"></textarea></label>
   <p class="row"><button id="tFill">Fill in from Munda Manager</button><button id="tChoices">Choose starting tables</button></p>
   <div id="tPools" class="setup"></div>
@@ -157,17 +157,17 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
  </section>
  <section class="noprint">
   <h2>House territory rollers</h2>
-  <p class="soft">For an eligible gang not yet in the register, roll its starting House territory and add it to the campaign. The result replaces its neutral starting territory; it is not a third territory.</p>
+  <p class="soft">For an eligible gang not yet in the register, roll its starting House territory and add it to the campaign. This is their one additional starting territory, not a third territory.</p>
   <div id="houseRollers" class="held"></div>
   <p class="soft">The six outcomes per House use our agreed campaign tables. Check the appropriate House Journal for boons and battlefield effects.</p>
  </section>
  <div id="tOut" hidden>
   <h2 style="margin-top:28px">Territory register</h2>
   <p class="row actions noprint"><button id="tCopy">Copy for Discord</button><button id="tLink">Copy link</button><button id="tPrint">Print or save as PDF</button><button id="tSave">Save shared draw</button><button id="tUndo">Undo</button><button id="tClear">Clear and start again</button></p>
-  <div class="held" id="held"></div>
-  <form class="setup noprint" id="tLate"><label>Add a late gang<input id="tLateName" maxlength="60" placeholder="Gang name" list="gangL"></label><label>Starting table<select id="tLatePool"><option value="N">Neutral</option><option value="E">House Escher</option><option value="O">House Orlock</option><option value="G">House Goliath</option></select></label><button style="align-self:end">Add and draw</button></form>
-  <h2 style="margin-top:28px">32 neutral territories and generated House territories</h2>
-  <p class="soft">Change the owner after a battle to keep the scenario generator's list up to date. A generated House territory can be held by any gang that wins it in play.</p>
+  <p id="tCounts" class="soft" role="status"></p><h3 id="heldTitle">Settlements and gang holdings</h3><div class="held" id="held"></div>
+  <form class="setup noprint" id="tLate"><label>Add a late gang<input id="tLateName" maxlength="60" placeholder="Gang name" list="gangL"></label><label>Starting table<select id="tLatePool"><option value="N">General (D66)</option><option value="E">House Escher</option><option value="O">House Orlock</option><option value="G">House Goliath</option></select></label><button style="align-self:end">Add and draw</button></form>
+  <h2 style="margin-top:28px">Territory ownership</h2>
+  <p class="soft">The 32 campaign territories and all separately generated starting territories are tracked here. Change the owner after each approved battle. Settlements cannot be staked; other territories may be contested when campaign rules allow.</p>
   <div class="scroll"><table id="owners"></table></div>
  </div>
  <p class="msg noprint" id="tMsg" role="status"></p>
@@ -293,21 +293,29 @@ const HOUSES={
  O:{name:"House Orlock",list:["Ammo Factoria","Vehicle Workshop","Wild Snake Distillery","Scrap Mine","Toll Road","Container Stacks"]},
  G:{name:"House Goliath",list:["Slug House","Flesh-Makers Theatre","Fight Arena","Amneo-Vats","Feasting Hall","Badzone Smelter"]}
 };
+// D66 results in the Core Rulebook's selection-table order, two outcomes per type.
+const GENERAL_D66=["Bullet Den","Rogue Doc Shop","Mess Shack","Drinking Hole","Fence Hangout","Bounty Den","Generatorium","Corpse Farm","Tunnels","Tech Bazaar","Promethium Cache","Collapsed Dome","Bone Shrine","Mine Workings","Gambling Den","Synth Still","Old Ruins","Fighting Pit"];
 const houseKey=k=>typeof k==="string"&&/^[EOG][1-6]-[1-9]\d{0,4}$/.test(k);
+const generalKey=k=>typeof k==="string"&&/^N[1-6][1-6]-[1-9]\d{0,4}$/.test(k);
+const startingKey=k=>houseKey(k)||generalKey(k);
 const houseInfo=k=>houseKey(k)?{...HOUSES[k[0]],code:k[0],roll:Number(k[1]),name:HOUSES[k[0]].list[Number(k[1])-1],house:HOUSES[k[0]].name}:null;
-const stakeValue=v=>houseKey(v)?v:/^\d{1,2}$/.test(String(v))&&Number(v)<=32?Number(v):0;
-const territoryTitle=n=>houseKey(n)?houseInfo(n).name:TR.list[n-1];
-const tname=n=>houseKey(n)?houseInfo(n).house+" · "+houseInfo(n).name+" (D6 "+houseInfo(n).roll+")":String(n).padStart(2,"0")+" "+TR.list[n-1];
-const tinfo=n=>houseKey(n)?["Consult the "+houseInfo(n).house+" Journal","House territory","Check the journal for the battlefield effect and its application."]:TR.types[TR.list[n-1]];
-const emptyT=()=>({gangs:[],own:Array(32).fill(0),house:[]});
+const generalInfo=k=>generalKey(k)?{roll:Number(k.slice(1,3)),name:GENERAL_D66[(Number(k[1])-1)*3+Math.floor((Number(k[2])-1)/2)]}:null;
+const stakeValue=v=>startingKey(v)?v:/^\d{1,2}$/.test(String(v))&&Number(v)<=32?Number(v):0;
+const territoryTitle=n=>houseKey(n)?houseInfo(n).name:generalKey(n)?generalInfo(n).name:TR.list[n-1];
+const sourceTitle=k=>houseKey(k)?houseInfo(k).house:generalKey(k)?"General starting territory":"Campaign territory";
+const rollTitle=k=>houseKey(k)?"D6 "+houseInfo(k).roll:generalKey(k)?"D66 "+generalInfo(k).roll:String(k).padStart(2,"0");
+const sourceID=k=>startingKey(k)?sourceTitle(k)+" · "+k:"Campaign "+String(k).padStart(2,"0");
+const tname=n=>startingKey(n)?sourceTitle(n)+" · "+territoryTitle(n)+" ("+n+"; "+rollTitle(n)+")":String(n).padStart(2,"0")+" "+territoryTitle(n);
+const tinfo=n=>houseKey(n)?["Consult the "+houseInfo(n).house+" Journal","House territory","Check the journal for the battlefield effect and its application."]:TR.types[territoryTitle(n)];
+const emptyT=()=>({gangs:[],own:Array(32).fill(0),extra:[]});
 let T=emptyT();
 const drawn=()=>T.gangs.length>0;
-const keys=()=>[...nums,...T.house.map(t=>t.key)];
-const ownerOf=k=>houseKey(k)?T.house.find(t=>t.key===k)?.owner||0:T.own[k-1]||0;
-function setOwner(k,owner){if(houseKey(k)){const t=T.house.find(t=>t.key===k);if(t)t.owner=owner}else T.own[k-1]=owner}
+const keys=()=>[...nums,...T.extra.map(t=>t.key)];
+const ownerOf=k=>startingKey(k)?T.extra.find(t=>t.key===k)?.owner||0:T.own[k-1]||0;
+function setOwner(k,owner){if(startingKey(k)){const t=T.extra.find(t=>t.key===k);if(t)t.owner=owner}else T.own[k-1]=owner}
 function terrSelect(){
  const sel=$("terr"),v=S?S.terr:stakeValue(sel.value),opt=n=>h("option",{value:n},tname(n)),group=(label,a)=>a.length?h("optgroup",{label},a.map(opt)):null,all=keys();
- sel.replaceChildren(h("option",{value:0},"None"),...[drawn()?group("Unclaimed",all.filter(n=>!ownerOf(n))):group("All core territories",nums),...T.gangs.map((g,i)=>group(g,all.filter(n=>ownerOf(n)===i+1))),houseKey(v)&&!all.includes(v)?group("Shared scenario territory",[v]):null].filter(Boolean));sel.value=String(v);
+ sel.replaceChildren(h("option",{value:0},"None"),...[drawn()?group("Unclaimed",all.filter(n=>!ownerOf(n))):group("Unclaimed campaign territories",nums),...T.gangs.map((g,i)=>group(g,all.filter(n=>ownerOf(n)===i+1))),startingKey(v)&&!all.includes(v)?group("Shared scenario territory",[v]):null].filter(Boolean));sel.value=String(v);
 }
 
 /* ---------- Scenario ---------- */
@@ -365,7 +373,7 @@ function validScenario(s){
  const terr=stakeValue(s.terr);if(s.terr&&!terr)return null;
  return{reportId:typeof s.reportId==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s.reportId)?s.reportId:crypto.randomUUID(),dep:s.dep,obj:s.obj,crew:s.crew,vis:s.vis,dark:s.dark,side:s.side,names:s.names,roles:s.roles,tac:s.tac,terr,side2:s.side2};
 }
-function decode(hash){try{if(hash.startsWith("#s2="))return validScenario(JSON.parse(decodeURIComponent(hash.slice(4))));const m=/^#s=([1-6])-([1-6])-([1-6])-([1-6])-([01])-([1-6]{2,6})-([1-6._]+)(?:&t=(\d{1,2}|[EOG][1-6]-[1-9]\d{0,4}))?(?:&j=([1-6]{2,6}))?(?:&n=(.*))?$/.exec(hash);if(!m)return null;const side=[...m[6]].map(Number),rolls=m[7].split("_").map(x=>x.split(".").map(Number));if(rolls.some(a=>a.some(r=>!/^[1-6]{2}$/.test(r))))return null;const nm=(m[10]||"").split(",").map(x=>decodeURIComponent(x).slice(0,60));return validScenario({dep:+m[1],obj:+m[2],crew:+m[3],vis:+m[4],dark:m[5]==="1",side,tac:rolls.map(a=>a.map(r=>"g"+tacIdx(r))),terr:m[8]?stakeValue(m[8]):0,side2:[...(m[9]||"")].map(Number),names:side.map((_,i)=>nm[i]||""),roles:side.map((_,i)=>side.length===2?(i===0?"a":"d"):"")})}catch{return null}}
+function decode(hash){try{if(hash.startsWith("#s2="))return validScenario(JSON.parse(decodeURIComponent(hash.slice(4))));const m=/^#s=([1-6])-([1-6])-([1-6])-([1-6])-([01])-([1-6]{2,6})-([1-6._]+)(?:&t=(\d{1,2}|[EOG][1-6]-[1-9]\d{0,4}|N[1-6][1-6]-[1-9]\d{0,4}))?(?:&j=([1-6]{2,6}))?(?:&n=(.*))?$/.exec(hash);if(!m)return null;const side=[...m[6]].map(Number),rolls=m[7].split("_").map(x=>x.split(".").map(Number));if(rolls.some(a=>a.some(r=>!/^[1-6]{2}$/.test(r))))return null;const nm=(m[10]||"").split(",").map(x=>decodeURIComponent(x).slice(0,60));return validScenario({dep:+m[1],obj:+m[2],crew:+m[3],vis:+m[4],dark:m[5]==="1",side,tac:rolls.map(a=>a.map(r=>"g"+tacIdx(r))),terr:m[8]?stakeValue(m[8]):0,side2:[...(m[9]||"")].map(Number),names:side.map((_,i)=>nm[i]||""),roles:side.map((_,i)=>side.length===2?(i===0?"a":"d"):"")})}catch{return null}}
 function map(n){
  const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 36 36");s.setAttribute("role","img");s.setAttribute("aria-label","Deployment zones on a 36 inch table");
  const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)};
@@ -385,7 +393,7 @@ function show(){
  fitExtra();
  const R=RULES,one=(k,sk,label,by,extra)=>{const e=R[k].list[S[sk]-1];return h("section",{class:"part"},line(`${label} · p. ${R[k].page}`,S[sk],e[0],()=>{S[sk]=die(6);show()}),h("p",{},e[1]),R[k].tail?h("p",{},R[k].tail):null,extra,h("p",{class:"soft"},by))};
  const parts=[h("section",{class:"part"},h("h2",{},"Battle matchup"),S.side.length>2?h("p",{class:"soft"},"Archived multiplayer scenario. New scenarios use two gangs."):null,h("div",{class:"gangs"},S.names.map((_,i)=>h("div",{class:"gang",c:col(i)},h("span",{class:"role-tag"},roleName(S.roles[i])),h("h3",{},gname(i)))))),one("deployment","dep","Deployment","Rolled by the challenger."+(S.side.length>2?" The table covers two sides, so agree zones for the extra gangs.":""),map(S.dep)),one("objective","obj","Objective","Rolled by the challenger."),one("crew","crew","Crew","Rolled by the challenged player.")];
- if(S.terr){const e=tinfo(S.terr),house=houseKey(S.terr)?houseInfo(S.terr):null;parts.unshift(h("section",{class:"part stake"},h("div",{class:"top"},h("span",{class:"die"},house?"D6 "+house.roll:String(S.terr).padStart(2,"0")),h("div",{class:"name"},h("span",{class:"kind"},house?house.house+" Journal":"Territory at stake · p. "+TR.page),h("h3",{},territoryTitle(S.terr)))),h("p",{},h("strong",{},e[1]+": "),e[2]),house?null:h("p",{},h("strong",{},"Applies to: "),S.names.map((_,i)=>gname(i)).join(" and ")+ "."),h("p",{class:"soft"},"Boon: "+e[0]+".")))}
+ if(S.terr){const e=tinfo(S.terr),house=houseKey(S.terr)?houseInfo(S.terr):null;parts.unshift(h("section",{class:"part stake"},h("div",{class:"top"},h("span",{class:"die"},rollTitle(S.terr)),h("div",{class:"name"},h("span",{class:"kind"},sourceID(S.terr)+(house?" · Journal":" · p. "+TR.page)),h("h3",{},territoryTitle(S.terr)))),h("p",{},h("strong",{},e[1]+": "),e[2]),house?null:h("p",{},h("strong",{},"Applies to: "),S.names.map((_,i)=>gname(i)).join(" and ")+ "."),h("p",{class:"soft"},"Boon: "+e[0]+".")))}
  const tt=S.terr?territoryTitle(S.terr):"",visNote=tt==="Generatorium"?"Power Glow cancels this: the Generatorium at stake means the Visibility rule has no effect.":tt==="Mine Workings"?"Mine Dust Clouds also sets Visibility (18\"). The rules don't say which applies, so agree it before the battle.":null;
  if(S.dark){const v=R.visibility.list[S.vis-1];parts.push(h("section",{class:"part"},line("Visibility · p. "+R.visibility.page,S.vis,v[0],()=>{S.vis=die(6);show()}),h("p",{},`Models can't see targets more than ${v[1]}" away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9"; these don't stack.`),visNote?h("p",{},h("strong",{},visNote)):null))}
  parts.push(h("section",{class:"part"},h("p",{class:"soft",style:"margin:0 0 12px"},`Side jobs, p. ${R.side.page}. Choose tactics from your own roster; each works once per battle.`),h("div",{class:"gangs"},S.side.map((r,i)=>{const j=R.side.list[r-1];return h("div",{class:"gang",c:col(i)},h("h3",{},gname(i)+" · "+roleName(S.roles[i])),h("div",{class:"item"},line("Side job",r,j[0],()=>{S.side[i]=S.side2.length?dieNot(S.side2[i]):die(6);show()},col(i)),h("p",{},j[1])),S.side2.length?h("div",{class:"item"},line("Extra side job from the Bounty Den",S.side2[i],R.side.list[S.side2[i]-1][0],()=>{S.side2[i]=dieNot(r);show()},col(i)),h("p",{},R.side.list[S.side2[i]-1][1])):null,h("div",{class:"item"},h("h3",{},`Chosen tactics (${S.tac[i].filter(Boolean).length}/${S.tac[i].length})`),S.tac[i].length?S.tac[i].map((id,k)=>{const e=CARD_INDEX.get(id);return h("div",{class:"item chosen-tactic"},h("span",{class:"kind"},`Tactic ${k+1}${e?" · "+e.group+" · "+e.source:""}`),h("h3",{},cardName(id)),e?h("p",{},h("strong",{},"When: "),e.card[1]+"."):null,e?h("p",{},e.card[2]):null)}):h("p",{class:"soft"},"No tactics selected for this battle.")))}))));
@@ -493,31 +501,30 @@ $("publishReport").onclick=async()=>{
 /* ---------- Territory draw ---------- */
 let prevT=null,sharedDraw=false,knownHouses=new Map(),poolChoices=new Map();
 const clone=x=>JSON.parse(JSON.stringify(x)),free=()=>nums.filter(n=>!T.own[n-1]),tsay=t=>{$("tMsg").textContent=t};
-const encT=()=>"d="+T.own.map(x=>x.toString(36)).join("")+(T.house.length?"&h="+T.house.map(x=>x.key+":"+x.owner).join(","):"")+"&n="+T.gangs.map(encodeURIComponent).join(",");
+// Preserve old &h= links, but use &x= for independent starting territory records.
+const encT=()=>"d="+T.own.map(x=>x.toString(36)).join("")+(T.extra.length?"&x="+T.extra.map(x=>x.key+":"+x.owner+":"+x.founder).join(","):"")+"&n="+T.gangs.map(encodeURIComponent).join(",");
 function decT(hash){try{
- const m=/^#d=([0-9a-w]{32})(?:&h=([^&]+))?&n=(.*)$/.exec(hash);if(!m)return null;
- const gangs=m[3]?m[3].split(",").map(x=>decodeURIComponent(x).slice(0,60)):[],own=[...m[1]].map(c=>parseInt(c,36));
+ const m=/^#d=([0-9a-w]{32})(?:(?:&x=([^&]+))|(?:&h=([^&]+)))?&n=(.*)$/.exec(hash);if(!m)return null;
+ const gangs=m[4]?m[4].split(",").map(x=>decodeURIComponent(x).slice(0,60)):[],own=[...m[1]].map(c=>parseInt(c,36));
  if(gangs.length>32||own.some(x=>x>gangs.length))return null;
- const house=m[2]?m[2].split(",").map(x=>{const [key,o]=x.split(":");return{key,owner:Number(o)}}):[];
- if(house.length>300||new Set(house.map(x=>x.key)).size!==house.length||house.some(x=>!houseKey(x.key)||!Number.isInteger(x.owner)||x.owner<0||x.owner>gangs.length))return null;
- return{gangs,own,house}
+ const extra=(m[2]||m[3]||"").split(",").filter(Boolean).map(x=>{const [key,o,f]=x.split(":");return{key,owner:Number(o),founder:m[3]?0:Number(f)}});
+ if(extra.length>300||new Set(extra.map(x=>x.key)).size!==extra.length||extra.some(x=>!startingKey(x.key)||![x.owner,x.founder].every(n=>Number.isInteger(n)&&n>=0&&n<=gangs.length)))return null;
+ return{gangs,own,extra}
  }catch{return null}}
 function notifyChange(){if(EMBED&&window.parent!==window)window.parent.postMessage({type:"ss-territory-change"},location.origin)}
 function saveDraw(){store("ss-territories-v1",drawn()?encT():"");sharedDraw=false;if(/^#d=/.test(location.hash))history.replaceState(null,"","#territories");notifyChange()}
 function change(fn){const before=clone(T);if(fn()===false){T=before;return}prevT=before;saveDraw();showT()}
-function take(g){const f=free();if(!f.length)return 0;const n=f[die(f.length)-1];T.own[n-1]=g;return n}
-function takeHouse(g,pool){const roll=die(6),used=new Set(T.house.map(x=>x.key));let i=1;while(used.has(pool+roll+"-"+i))i++;const key=pool+roll+"-"+i;T.house.push({key,owner:g});return key}
+function takeStarting(g,pool){const roll=pool==="N"?die(6)*10+die(6):die(6),used=new Set(T.extra.map(x=>x.key));let i=1;while(used.has(pool+roll+"-"+i))i++;const key=pool+roll+"-"+i;T.extra.push({key,owner:g,founder:g});return key}
 const namesPending=()=>[...new Set($("tNames").value.split("\n").map(x=>x.trim().slice(0,60)).filter(Boolean))].filter(g=>!T.gangs.includes(g));
-function namePool(g){const k=knownHouses.get(g);return k?[["N","Neutral"],[k,HOUSES[k].name]]:knownHouses.has(g)?[["N","Neutral"]]:[["N","Neutral"],...Object.entries(HOUSES).map(([k,x])=>[k,x.name])]}
+function namePool(g){const k=knownHouses.get(g);return k?[["N","General (D66)"],[k,HOUSES[k].name+" (D6)"]]:knownHouses.has(g)?[["N","General (D66)"]]:[["N","General (D66)"],...Object.entries(HOUSES).map(([k,x])=>[k,x.name+" (D6)"])]}
 function renderChoices(){
  const pending=namesPending();$("tPools").replaceChildren(...pending.map(g=>{const choices=namePool(g);if(!choices.some(([v])=>v===poolChoices.get(g)))poolChoices.set(g,"N");const sel=h("select",{"aria-label":"Starting table for "+g,onchange:()=>poolChoices.set(g,sel.value)},choices.map(([v,n])=>h("option",{value:v},n)));sel.value=poolChoices.get(g)||"N";return h("label",{},g,sel)}));
 }
 function startingAssignments(entries){
  if(!entries.length)return tsay("Add at least one new gang first.");
  if(T.gangs.length+entries.length>32)return tsay("The register supports up to 32 gangs.");
- const neutral=entries.filter(x=>x.pool==="N").length;if(neutral>free().length)return tsay("Not enough unclaimed neutral territories for these gangs.");
  for(const x of entries){if(T.gangs.includes(x.g)||!namePool(x.g).some(([v])=>v===x.pool))return tsay(x.g+" is already registered or is not eligible for that House table.")}
- change(()=>{for(const x of entries){T.gangs.push(x.g);const owner=T.gangs.length;const result=x.pool==="N"?take(owner):takeHouse(owner,x.pool);x.result=result}tsay(entries.length===1?entries[0].g+" drew "+tname(entries[0].result)+".":"Drawn "+entries.length+" starting territories. "+free().length+" neutral territories remain unclaimed.")});
+ change(()=>{for(const x of entries){T.gangs.push(x.g);const owner=T.gangs.length;const result=takeStarting(owner,x.pool);x.result=result}tsay(entries.length===1?entries[0].g+" drew "+tname(entries[0].result)+".":"Drawn "+entries.length+" starting territories. "+free().length+" of the 32 campaign territories remain unclaimed.")});
  return true;
 }
 function renderHouseRollers(){
@@ -527,13 +534,29 @@ function renderHouseRollers(){
   return h("section",{class:"house-roller","data-house":code},h("h3",{},house.name),h("label",{},"Gang name",inp),h("button",{class:"main",onclick:()=>{const g=inp.value.trim();if(!g){out.textContent="Enter an eligible gang name.";return}const e={g,pool:code};if(startingAssignments([e])){out.textContent="D6 "+houseInfo(e.result).roll+" — "+houseInfo(e.result).name;inp.value=""}else out.textContent=$("tMsg").textContent}},"Roll starting territory"),out,h("details",{},h("summary",{},"D6 outcomes"),h("ol",{},house.list.map(n=>h("li",{},n)))) )
  }));
 }
-function reroll(k,g){change(()=>{if(houseKey(k)){const i=T.house.findIndex(t=>t.key===k);if(i<0)return false;const code=houseInfo(k).code;T.house.splice(i,1);const next=takeHouse(g,code);tsay(T.gangs[g-1]+" re-rolled "+tname(k)+" into "+tname(next)+".")}else{if(!free().length){tsay("There are no unclaimed neutral territories to swap with.");return false}const next=take(g);T.own[k-1]=0;tsay(T.gangs[g-1]+" re-rolled "+tname(k)+" into "+tname(next)+".")}})}
+function reroll(k,g){change(()=>{
+ const i=T.extra.findIndex(t=>t.key===k&&t.owner===g&&t.founder===g);if(i<0)return false;
+ const pool=k[0];T.extra.splice(i,1);const next=takeStarting(g,pool);tsay(T.gangs[g-1]+" re-rolled "+tname(k)+" into "+tname(next)+". The campaign pool is unchanged.")
+})}
 function showT(){
- $("tSetup").hidden=false;$("tOut").hidden=!drawn();$("tUndo").disabled=!prevT;$("tSave").hidden=!sharedDraw;
+ $("tSetup").hidden=false;$("tOut").hidden=false;$("tUndo").disabled=!prevT;$("tSave").hidden=!sharedDraw;$("tClear").disabled=!drawn();
  $("gangL").replaceChildren(...[...new Set([...T.gangs,...knownHouses.keys()])].map(g=>h("option",{value:g})));terrSelect();renderChoices();
- if(!drawn())return;
- $("held").replaceChildren(...T.gangs.map((g,i)=>{const inp=h("input",{maxlength:"60","aria-label":"Gang name",onchange:()=>change(()=>{const name=inp.value.trim()||g;if(name!==g&&T.gangs.includes(name)){tsay("This name is already registered.");return false}T.gangs[i]=name})});inp.value=g;return h("section",{},inp,h("div",{class:"item"},h("h3",{},"Settlement"),h("p",{class:"soft"},TR.settlement+". Can't be lost or staked.")),keys().filter(n=>ownerOf(n)===i+1).map(n=>h("div",{class:"item"},line(houseKey(n)?houseInfo(n).house:"Territory",houseKey(n)?String(houseInfo(n).roll):String(n).padStart(2,"0"),territoryTitle(n),()=>reroll(n,i+1)),h("p",{class:"soft"},tinfo(n)[0]+(houseKey(n)?".":".")))))}));
- $("owners").replaceChildren(h("tr",{},["No. / source","Territory","Battlefield effect","Owner"].map(t=>h("th",{},t))),...keys().map(n=>{const sel=h("select",{"aria-label":"Owner of "+tname(n),onchange:()=>change(()=>{setOwner(n,+sel.value);tsay(tname(n)+(+sel.value?" now belongs to "+T.gangs[sel.value-1]:" is unclaimed")+".")})},h("option",{value:0},"Unclaimed"),T.gangs.map((g,i)=>h("option",{value:i+1},g)));sel.value=String(ownerOf(n));return h("tr",{},h("td",{},houseKey(n)?houseInfo(n).house+" D6 "+houseInfo(n).roll:String(n).padStart(2,"0")),h("td",{},territoryTitle(n)),h("td",{},tinfo(n)[1]),h("td",{},sel))}));
+ $("tCounts").textContent=free().length+" of 32 campaign territories unclaimed · "+T.extra.length+" separate starting territories · "+T.gangs.length+" Settlements";
+ $("heldTitle").hidden=!drawn();
+ $("held").replaceChildren(...T.gangs.map((g,i)=>{
+  const inp=h("input",{maxlength:"60","aria-label":"Gang name",onchange:()=>change(()=>{const name=inp.value.trim()||g;if(name!==g&&T.gangs.includes(name)){tsay("This name is already registered.");return false}T.gangs[i]=name})});inp.value=g;
+  const holdings=keys().filter(n=>ownerOf(n)===i+1).map(n=>{
+   const canReroll=startingKey(n)&&T.extra.some(t=>t.key===n&&t.founder===i+1&&t.owner===i+1);
+   const heading=canReroll?line(sourceID(n),rollTitle(n),territoryTitle(n),()=>reroll(n,i+1)):h("div",{class:"top"},h("span",{class:"die"},rollTitle(n)),h("div",{class:"name"},h("span",{class:"kind"},sourceID(n)),h("h3",{},territoryTitle(n))));
+   return h("div",{class:"item"},heading,h("p",{class:"soft"},tinfo(n)[0]+"."));
+  });
+  return h("section",{},inp,h("div",{class:"item"},h("h3",{},"Settlement"),h("p",{class:"soft"},TR.settlement+". Can't be lost or staked.")),holdings);
+ }));
+ const ownerRow=n=>{const sel=h("select",{"aria-label":"Owner of "+tname(n),onchange:()=>change(()=>{setOwner(n,+sel.value);tsay(tname(n)+(+sel.value?" now belongs to "+T.gangs[sel.value-1]:" is unclaimed")+".")})},h("option",{value:0},"Unclaimed"),T.gangs.map((g,i)=>h("option",{value:i+1},g)));sel.value=String(ownerOf(n));return h("tr",{},h("td",{},sourceID(n)),h("td",{},territoryTitle(n)),h("td",{},tinfo(n)[1]),h("td",{},sel))};
+ const all=keys(),unclaimed=all.filter(n=>!ownerOf(n)),controlled=all.filter(n=>ownerOf(n));
+ const group=(title,arr)=>[h("tr",{},h("th",{colspan:4,scope:"rowgroup",style:"color:var(--gold);padding-top:18px"},title+" ("+arr.length+")")),...arr.map(ownerRow)];
+ $("owners").replaceChildren(h("thead",{},h("tr",{},["ID / source","Territory","Battlefield effect","Owner"].map(t=>h("th",{scope:"col"},t)))),h("tbody",{},group("Unclaimed territories",unclaimed)),h("tbody",{},group("Gang-controlled territories",controlled)));
+ $("terrL").replaceChildren(...all.map(n=>h("option",{value:tname(n)})));
 }
 $("tChoices").onclick=renderChoices;$("tNames").oninput=renderChoices;
 $("tGo").onclick=()=>{const pending=namesPending();startingAssignments(pending.map(g=>({g,pool:poolChoices.get(g)||"N"})))};
@@ -547,7 +570,7 @@ const linkT=()=>new URL("./loot.html",location.href).href+"#"+encT();
 $("tCopy").onclick=()=>copy(["**Sundered Steps territories**",...T.gangs.map((g,i)=>g+": "+["Settlement",...keys().filter(n=>ownerOf(n)===i+1).map(tname)].join(", ")),"Unclaimed: "+(keys().filter(n=>!ownerOf(n)).map(tname).join(", ")||"none"),linkT()].join("\n"),$("tMsg"),"Copied. Paste it into Discord.");
 $("tLink").onclick=()=>copy(linkT(),$("tMsg"),"Link copied. It opens this exact draw.");
 $("tPrint").onclick=()=>window.print();
-$("terrL").replaceChildren(...nums.map(n=>h("option",{value:tname(n)})));
+
 
 /* ---------- Walkthrough ---------- */
 const fresh=()=>({part:0,at:[0,0],done:{},f:{}});
@@ -632,7 +655,7 @@ let arm=0;$("reset").onclick=e=>{if(!arm){e.target.textContent="Tap again to cle
 
 function view(v){$("viewT").hidden=v!=="t";$("viewS").hidden=v!=="s";$("viewP").hidden=v!=="p";$("navS").setAttribute("aria-current",v==="s");$("navP").setAttribute("aria-current",v==="p")}
 $("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("navP").onclick=()=>{view("p");walk();history.replaceState(null,"","#post-battle")};
-function route(){const t=decT(location.hash);if(EMBED){if(t){T=t;prevT=null;sharedDraw=true;showT();tsay("This draw came from a shared link. Save it on this device to use its House territories in scenarios.")}view("t");return}if(t||location.hash==="#territories"){location.replace("./loot.html"+location.hash);return}const sc=decode(location.hash);if(sc&&!brBusy)open(sc);if(location.hash==="#post-battle-injuries"){view("p");setInjuryMode()}else if(location.hash==="#post-battle"){view("p");walk()}else view("s")}
+function route(){const t=decT(location.hash);if(EMBED){if(t){T=t;prevT=null;sharedDraw=true;showT();tsay("This draw came from a shared link. Save it on this device to use all its territories in Battle Reports.")}view("t");return}if(t||location.hash==="#territories"){location.replace("./loot.html"+location.hash);return}const sc=decode(location.hash);if(sc&&!brBusy)open(sc);if(location.hash==="#post-battle-injuries"){view("p");setInjuryMode()}else if(location.hash==="#post-battle"){view("p");walk()}else view("s")}
 const oldT=decT("#"+(load("ss-territories-v1")||""));if(oldT)T=oldT;
 showT();renderHouseRollers();
 if(!EMBED){drawNames();walk();const old=decode("#"+(load("ss-scenario-v2")||load("ss-scenario-v1")||""));if(old)open(old)}
