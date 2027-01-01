@@ -20,7 +20,7 @@ function rosterNotes(value){
   return h('div',{class:'notes'},Array.from(template.content.childNodes,copy));
 }
 function list(){if(!campaign)return;const query=$('search').value.trim().toLowerCase(),sort=$('sort').value,g=S.gangs(campaign.data),filtered=g.filter(x=>[x.name,x.type,x.player].join(' ').toLowerCase().includes(query));filtered.sort((a,b)=>['name','type'].includes(sort)?String(a[sort]||'').localeCompare(String(b[sort]||'')):n(b[sort])-n(a[sort])||String(a.name).localeCompare(String(b.name)));
-$('list-count').textContent=filtered.length+' of '+g.length+' gangs';$('gang-list').replaceChildren(...filtered.map(g=>h('article',{class:'gang-card'},h('h3',{class:'name'},swatch(g.colour),g.name||'Unnamed gang'),h('p',{class:'muted'},val(g.type),' · ',val(g.player)),g.status?mark(nice(g.status)):null,stats([['Rating',g.rating],['Wealth',g.wealth],['Rep',g.reputation],['Territories',g.territory_count]]),h('a',{class:'btn',href:'#'+encodeURIComponent(g.id)},'Roster & tactics'))));if(!filtered.length)$('gang-list').append(h('p',{class:'empty'},'No matching gangs.'))}
+$('list-count').textContent=filtered.length+' of '+g.length+' gangs';$('gang-list').replaceChildren(...filtered.map(g=>h('article',{class:'gang-card'},h('h3',{class:'name'},swatch(g.colour),g.name||'Unnamed gang'),h('p',{class:'muted'},val(g.type),' · ',val(g.player)),g.status?mark(nice(g.status)):null,stats([['Rating',g.rating],['Wealth',g.wealth],['Rep',g.reputation],['Territories',g.territory_count]]),h('div',{class:'holdings'},territoryEntries(g)),h('a',{class:'btn',href:'#'+encodeURIComponent(g.id)},'Roster & tactics'))));if(!filtered.length)$('gang-list').append(h('p',{class:'empty'},'No matching gangs.'))}
 async function loadList(force=false){$('list-refresh').disabled=true;$('list-status').textContent='Loading campaign…';try{campaign=await S.campaign(force);list();S.status($('list-status'),campaign)}catch(e){S.fail($('list-status'),e)}finally{$('list-refresh').disabled=false}}
 const fill=(node,...children)=>node.replaceChildren(...h('div',{},...children).childNodes);
 const inactive=f=>f.killed||f.retired||f.enslaved;
@@ -40,25 +40,25 @@ function fighter(f){const content=h('div',{class:'fighter-content'},h('p',{class
 // Territory summaries from campaign-tools.html (general and House tables).
 const territoryKey=name=>String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const territoryRules=new Map([
-{"name":"Settlement","boon":"15 credits, or a Ganger for 25 credits less. A Settlement cannot be lost or staked."},
-{"name":"Bullet Den","boon":"15 credits, or an Ammo-Jack for 30 credits less if you have none","effect":"Plentiful Ammo","battle":"Once per round, each gang can Reload as a Free action."},
-{"name":"Rogue Doc Shop","boon":"15 credits, or a Rogue Doc for 30 credits less if you have none","effect":"Supplies Everywhere","battle":"A fighter who offers assistance adds two Injury dice, not one."},
-{"name":"Mess Shack","boon":"15 credits, or a Slopper for 30 credits less if you have none","effect":"Well Fed","battle":"All models get +1 Leadership."},
-{"name":"Drinking Hole","boon":"15 credits, or a Hive Watcher for 30 credits less if you have none","effect":"Bar Brawl","battle":"No ranged weapons can be used in round 1."},
-{"name":"Fence Hangout","boon":"15 credits, or a Dome Runner for 30 credits less if you have none","effect":"Scrapper's Delight","battle":"A gang that completes its side job earns an extra D3x10 credits."},
-{"name":"Bounty Den","boon":"25 credits","effect":"Bounty Board","battle":"Each gang gets one additional side job. Roll both in the scenario generator."},
-{"name":"Generatorium","boon":"15 credits and +1 Reputation","effect":"Power Glow","battle":"The Visibility rule has no effect."},
-{"name":"Corpse Farm","boon":"25 credits","effect":"Paid in Kind","battle":"A gang earns 10 credits for each enemy model it takes Out of Action."},
-{"name":"Tunnels","boon":"20 credits","effect":"Twisting Tunnels","battle":"Tunnel Warfare is in effect: the ceiling is one wall section high, so walls can't be climbed over and stairs and ladders can't be used."},
-{"name":"Tech Bazaar","boon":"15 credits, +1 TP each Post-cycle Sequence, and you can always buy from the Trading Post","effect":"Mind the Merchandise!","battle":"Weapons with the Blast (3\"/5\") or Template traits can't be used in round 1."},
-{"name":"Promethium Cache","boon":"15 credits, or 3 free hazard suits","effect":"Plentiful Promethium","battle":"Every weapon with Blaze (X+) gets better by 1, so Blaze (5+) becomes Blaze (4+)."},
-{"name":"Collapsed Dome","boon":"20 credits","effect":"Dangerous Footing","battle":"A natural 1 on an Agility test also deals a Str -, AP -, L1 Hit that Wounds automatically, with no save."},
-{"name":"Bone Shrine","boon":"25 credits","effect":"Revered Shrine","battle":"The defender places a shrine marker within 6\" of the table centre. Fighters earn XP for controlling it as if it were an objective."},
-{"name":"Mine Workings","boon":"20 credits, or 2 free respirators","effect":"Mine Dust Clouds","battle":"Visibility (18\") is in effect. Models can't see targets further away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9\"; these don't stack."},
-{"name":"Gambling Den","boon":"15 credits and +1 Reputation","effect":"Fortune Favours the Bold","battle":"Each player can re-roll one dice, once in the battle."},
-{"name":"Synth Still","boon":"20 credits","effect":"Toxic Vats","battle":"Weapons with the Toxin (X+) trait have their AP increased by 1."},
-{"name":"Old Ruins","boon":"20 credits","effect":"Scattered Debris","battle":"A model that is in a weapon's Long Range and not in cover improves its Save by 1."},
-{"name":"Fighting Pit","boon":"25 credits","effect":"Playing to the Crowd","battle":"A model earns 1 extra XP when its close combat attack Seriously Injures or Damages an enemy, or takes one Out of Action."},
+{"name":"Settlement","boon":"15 credits, or a Ganger for 25 credits less. A Settlement cannot be lost or staked.","description":"A small community that supplies the gang with income or new recruits."},
+{"name":"Bullet Den","boon":"15 credits, or an Ammo-Jack for 30 credits less if you have none","effect":"Plentiful Ammo","battle":"Once per round, each gang can Reload as a Free action.","description":"An ammunition depot where fighters restock and Ammo-Jacks ply their trade."},
+{"name":"Rogue Doc Shop","boon":"15 credits, or a Rogue Doc for 30 credits less if you have none","effect":"Supplies Everywhere","battle":"A fighter who offers assistance adds two Injury dice, not one.","description":"A backstreet clinic stocked with medical supplies and staffed by an underhive surgeon."},
+{"name":"Mess Shack","boon":"15 credits, or a Slopper for 30 credits less if you have none","effect":"Well Fed","battle":"All models get +1 Leadership.","description":"A communal kitchen that keeps local workers and fighters fed."},
+{"name":"Drinking Hole","boon":"15 credits, or a Hive Watcher for 30 credits less if you have none","effect":"Bar Brawl","battle":"No ranged weapons can be used in round 1.","description":"A crowded bar where locals trade rumours and settle grudges."},
+{"name":"Fence Hangout","boon":"15 credits, or a Dome Runner for 30 credits less if you have none","effect":"Scrapper's Delight","battle":"A gang that completes its side job earns an extra D3x10 credits.","description":"A meeting place for dealers who buy and sell stolen goods."},
+{"name":"Bounty Den","boon":"25 credits","effect":"Bounty Board","battle":"Each gang gets one additional side job. Roll both in the scenario generator.","description":"A gathering place for bounty hunters looking for their next contract."},
+{"name":"Generatorium","boon":"15 credits and +1 Reputation","effect":"Power Glow","battle":"The Visibility rule has no effect.","description":"A power station that keeps the surrounding tunnels and habs lit."},
+{"name":"Corpse Farm","boon":"25 credits","effect":"Paid in Kind","battle":"A gang earns 10 credits for each enemy model it takes Out of Action.","description":"A processing site where the dead are turned into valuable raw materials."},
+{"name":"Tunnels","boon":"20 credits","effect":"Twisting Tunnels","battle":"Tunnel Warfare is in effect: the ceiling is one wall section high, so walls can't be climbed over and stairs and ladders can't be used.","description":"A network of low passages connecting different parts of the dome."},
+{"name":"Tech Bazaar","boon":"15 credits, +1 TP each Post-cycle Sequence, and you can always buy from the Trading Post","effect":"Mind the Merchandise!","battle":"Weapons with the Blast (3\"/5\") or Template traits can't be used in round 1.","description":"A busy market where traders sell equipment and hard-to-find technology."},
+{"name":"Promethium Cache","boon":"15 credits, or 3 free hazard suits","effect":"Plentiful Promethium","battle":"Every weapon with Blaze (X+) gets better by 1, so Blaze (5+) becomes Blaze (4+).","description":"A fuel stockpile that supplies the gang’s incendiary weapons."},
+{"name":"Collapsed Dome","boon":"20 credits","effect":"Dangerous Footing","battle":"A natural 1 on an Agility test also deals a Str -, AP -, L1 Hit that Wounds automatically, with no save.","description":"An unstable stretch of broken walkways and crumbling structures."},
+{"name":"Bone Shrine","boon":"25 credits","effect":"Revered Shrine","battle":"The defender places a shrine marker within 6\" of the table centre. Fighters earn XP for controlling it as if it were an objective.","description":"A shrine built from the bones of the dead, revered by the locals."},
+{"name":"Mine Workings","boon":"20 credits, or 2 free respirators","effect":"Mine Dust Clouds","battle":"Visibility (18\") is in effect. Models can't see targets further away unless the target is using a photo-lumen. Photo-lumens, photo-goggles and infra-sights add 9\"; these don't stack.","description":"A maze of excavation shafts where airborne dust obscures distant targets."},
+{"name":"Gambling Den","boon":"15 credits and +1 Reputation","effect":"Fortune Favours the Bold","battle":"Each player can re-roll one dice, once in the battle.","description":"A betting hall where the gang takes a cut of the wagers."},
+{"name":"Synth Still","boon":"20 credits","effect":"Toxic Vats","battle":"Weapons with the Toxin (X+) trait have their AP increased by 1.","description":"A distillery surrounded by vats of toxic chemicals."},
+{"name":"Old Ruins","boon":"20 credits","effect":"Scattered Debris","battle":"A model that is in a weapon's Long Range and not in cover improves its Save by 1.","description":"A ruined district where scattered debris shelters fighters from distant fire."},
+{"name":"Fighting Pit","boon":"25 credits","effect":"Playing to the Crowd","battle":"A model earns 1 extra XP when its close combat attack Seriously Injures or Damages an enemy, or takes one Out of Action.","description":"An arena where fighters earn the crowd’s favour in close combat."},
 {"name":"Phelynx Pen","description":"Breeding pens for Escher's dangerous feline beasts.","income":20,"controlled":"When a Pet uses the Train post-cycle action, you may roll D6 in place of the usual 2 XP: 3+ earns 3 XP; 1–2 earns 1 XP.","effect":"Ambush Predators","battle":"A Fighter ending their activation at least 9\" from every other model must pass a Cool check. On failure, resolve a Str –, AP –, L1 hit with Toxin (3+).","house":"House Escher","boon":"20 credits when collecting income"},
 {"name":"Bio-Lab","description":"A clandestine laboratory for biological experiments and augmentations.","income":15,"controlled":"Discount the first Fit Bionics post-cycle action each cycle by 20 credits (minimum 0).","effect":"Horrors Not Meant To Be Seen","battle":"Reduce all models’ Cool characteristic by 1.","house":"House Escher","boon":"15 credits when collecting income"},
 {"name":"Wyld Den","description":"A remote stronghold used by the House's Wyld Runners.","income":15,"controlled":"Instead of collecting this territory's income, recruit a Wyld Runner at a 20-credit discount.","effect":"Traps","battle":"All difficult terrain also counts as dangerous terrain.","house":"House Escher","boon":"15 credits when collecting income"},
@@ -88,14 +88,17 @@ function territoryRow(t){
       rule.battle?h('p',{},h('strong',{},'When fought over · '+rule.effect),h('br'),rule.battle):null
     ]);
 }
-function renderTerritories(info){
+function territoryEntries(info){
   const held=arr(info?.territories);
+  if(!Array.isArray(info?.territories)||(!held.length&&info.territory_count>0))
+    return h('p',{class:'muted'},'Territory assignments unavailable. Try Refresh.');
+  return held.length?held.slice().sort((a,b)=>String(a.name).localeCompare(b.name)).map(territoryRow):
+    h('p',{class:'empty'},'No territories assigned yet.');
+}
+function renderTerritories(info){
   fill($('holdings'),h('h2',{},'Territories'),
     campaign?.stale?h('p',{class:'warning'},'Showing saved assignments. Refresh to retry.'):null,
-    !Array.isArray(info?.territories)||(!held.length&&info.territory_count>0)?
-      h('p',{class:'muted'},'Territory assignments unavailable. Try Refresh.'):
-    held.length?held.slice().sort((a,b)=>String(a.name).localeCompare(b.name)).map(territoryRow):
-      h('p',{class:'empty'},'No territories assigned yet.'));
+    territoryEntries(info));
 }
 function renderGang(rec,force,opened){const g=rec.data.gang||{},fighters=arr(rec.data.fighters),stash=arr(rec.data.stash_items),info=campaign?S.gangs(campaign.data).find(x=>x.id===gangId):null;nodes=new Map();detailForce=force?new Set(fighters.map(f=>f.id)):new Set();
 renderTerritories(info);
