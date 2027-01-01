@@ -1,6 +1,24 @@
 'use strict';
 (()=>{
 const S=SS,{elem:h,$,arr,val,n,nice,swatch,stats,mark}=S;let campaign=null,roster=null,gangId=null,routeToken=0,detailForce=new Set(),nodes=new Map(),printing=false;
+// Munda Manager sends rich text. Rebuild only basic formatting, never source attributes.
+function rosterNotes(value){
+  const source=String(value);
+  if(!/<(?:p|ol|ul|li|br|div|strong|b|em|i|u|s|span|h[1-6]|blockquote)\b/i.test(source))return h('p',{class:'notes'},source);
+  const template=document.createElement('template');
+  template.innerHTML=source;
+  const allowed=new Set(['ol','ul','li','br','strong','b','em','i','u','s','span']);
+  function copy(node){
+    if(node.nodeType===3)return node.data;
+    if(node.nodeType!==1||['script','style','iframe','object','svg','math','template'].includes(node.localName))return null;
+    const tag=node.localName;
+    const children=Array.from(node.childNodes,copy);
+    if(allowed.has(tag))return h(tag,{},children);
+    if(['p','div','blockquote','h1','h2','h3','h4','h5','h6'].includes(tag))return h('div',{},children);
+    return children;
+  }
+  return h('div',{class:'notes'},Array.from(template.content.childNodes,copy));
+}
 function list(){if(!campaign)return;const query=$('search').value.trim().toLowerCase(),sort=$('sort').value,g=S.gangs(campaign.data),filtered=g.filter(x=>[x.name,x.type,x.player].join(' ').toLowerCase().includes(query));filtered.sort((a,b)=>['name','type'].includes(sort)?String(a[sort]||'').localeCompare(String(b[sort]||'')):n(b[sort])-n(a[sort])||String(a.name).localeCompare(String(b.name)));
 $('list-count').textContent=filtered.length+' of '+g.length+' gangs';$('gang-list').replaceChildren(...filtered.map(g=>h('article',{class:'gang-card'},h('h3',{class:'name'},swatch(g.colour),g.name||'Unnamed gang'),h('p',{class:'muted'},val(g.type),' · ',val(g.player)),g.status?mark(nice(g.status)):null,stats([['Rating',g.rating],['Wealth',g.wealth],['Rep',g.reputation],['Territories',g.territory_count]]),h('a',{class:'btn',href:'#'+encodeURIComponent(g.id)},'Roster & tactics'))));if(!filtered.length)$('gang-list').append(h('p',{class:'empty'},'No matching gangs.'))}
 async function loadList(force=false){$('list-refresh').disabled=true;$('list-status').textContent='Loading campaign…';try{campaign=await S.campaign(force);list();S.status($('list-status'),campaign)}catch(e){S.fail($('list-status'),e)}finally{$('list-refresh').disabled=false}}
@@ -20,7 +38,7 @@ function renderFighter(content,f,r){fill(content,h('p',{class:r.stale?'status wa
 async function detail(entry,force=false){if(entry.promise)return entry.promise;if(entry.loaded&&!force)return true;const current=routeToken;entry.content.replaceChildren(h('p',{class:'muted',role:'status'},'Loading fighter…'));entry.promise=(async()=>{try{const r=await S.get('fighters',entry.f.id,force||detailForce.has(entry.f.id));detailForce.delete(entry.f.id);if(current!==routeToken)return false;renderFighter(entry.content,r.data.fighter||r.data,r);entry.loaded=true;return true}catch(e){if(current===routeToken){entry.content.replaceChildren(h('p',{class:'warning'},'Unable to load this fighter profile.'),h('button',{onclick:()=>{entry.promise=null;detail(entry,true)}},'Retry fighter'));}return false}finally{entry.promise=null}})();return entry.promise}
 function fighter(f){const content=h('div',{class:'fighter-content'},h('p',{class:'muted'},'Open to load fighter profile.'));const entry={f,content,loaded:false,promise:null,root:null};const base=h('details',{class:'fighter'},h('summary',{},h('strong',{},f.name||'Unnamed fighter'),h('div',{class:'muted'},val(f.type),f.subtypes?.length?' · '+arr(f.subtypes).join(', '):'',f.cost!=null?' · '+f.cost+' cr':'',f.xp!=null?' · '+f.xp+' XP':'',f.kills!=null?' · '+f.kills+' kills':''),h('div',{},flags(f))),content);entry.root=base;nodes.set(f.id,entry);base.addEventListener('toggle',()=>{if(base.open)detail(entry)});return base}
 function renderGang(rec,force,opened){const g=rec.data.gang||{},fighters=arr(rec.data.fighters),stash=arr(rec.data.stash_items),info=campaign?S.gangs(campaign.data).find(x=>x.id===gangId):null;nodes=new Map();detailForce=force?new Set(fighters.map(f=>f.id)):new Set();
-fill($('gang-heading'),h('h2',{},swatch(g.colour),val(g.name)),h('p',{class:'muted'},val(g.type),info?.player?' · '+info.player:'',arr(g.subtypes).length?' · '+arr(g.subtypes).join(', '):''),stats([['Rating',g.rating],['Wealth',g.wealth],['Credits',g.credits],['Reputation',g.reputation],['Fighters',fighters.filter(f=>!inactive(f)).length],...(info?[['Territories',info.territory_count]]:[])]),g.alignment||g.affiliation||g.origin||g.alliance?h('p',{},[g.alignment,g.affiliation,g.origin,g.alliance].filter(Boolean).map(S.valueText).join(' · ')):null,g.note?h('p',{class:'notes'},g.note):null,g.backstory?h('details',{},h('summary',{},'Backstory'),h('p',{class:'notes'},g.backstory)):null);
+fill($('gang-heading'),h('h2',{},swatch(g.colour),val(g.name)),h('p',{class:'muted'},val(g.type),info?.player?' · '+info.player:'',arr(g.subtypes).length?' · '+arr(g.subtypes).join(', '):''),stats([['Rating',g.rating],['Wealth',g.wealth],['Credits',g.credits],['Reputation',g.reputation],['Fighters',fighters.filter(f=>!inactive(f)).length],...(info?[['Territories',info.territory_count]]:[])]),g.alignment||g.affiliation||g.origin||g.alliance?h('p',{},[g.alignment,g.affiliation,g.origin,g.alliance].filter(Boolean).map(S.valueText).join(' · ')):null,g.note?rosterNotes(g.note):null,g.backstory?h('details',{},h('summary',{},'Backstory'),rosterNotes(g.backstory)):null);
 $('edit').href=S.gangLink(gangId);$('stash').replaceChildren(stash.length?h('ul',{class:'simple-list'},stash.map(x=>h('li',{},namedItem(x)))):h('p',{class:'empty'},'No stash items listed.'));
 const active=fighters.filter(f=>!inactive(f)),dead=fighters.filter(inactive);$('active').replaceChildren(...active.map(fighter));if(!active.length)$('active').append(h('p',{class:'empty'},'No active fighters.'));$('inactive-title').textContent='Inactive fighters ('+dead.length+')';$('inactive-section').hidden=!dead.length;$('inactive-section').open=false;$('inactive').replaceChildren(...dead.map(fighter));for(const id of opened){const e=nodes.get(id);if(e){if(inactive(e.f))$('inactive-section').open=true;e.root.open=true}}
 $('gang-content').hidden=false}
