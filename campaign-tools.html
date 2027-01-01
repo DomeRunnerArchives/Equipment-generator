@@ -76,6 +76,14 @@ textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);b
 table{border-collapse:collapse;width:100%;font-size:.94rem;margin-top:8px}
 td,th{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
 td:last-child{white-space:nowrap}
+.xp-table caption{text-align:left;font-weight:bold;font-size:1.1rem;color:var(--gold);padding:.8rem 0 .4rem}
+.xp-table th,.xp-table td{padding:.55rem .4rem;text-align:left;vertical-align:top;white-space:normal}
+.xp-table th[scope=row]{text-transform:none;letter-spacing:normal}
+.xp-table .xp-hit>*{background:#453821;color:#ffdf90;font-weight:bold}
+.xp-table .xp-hit th{box-shadow:inset 3px 0 #ffdf90}
+.xp-bands{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.6rem,1fr));gap:.3rem}
+.xp-bands span{background:var(--raise);padding:.15rem .25rem;text-align:center;white-space:nowrap;border:1px solid var(--line);border-radius:3px}
+@media(max-width:540px){.xp-table{font-size:.86rem}.xp-table th,.xp-table td{padding:.5rem .25rem}.xp-bands{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .no{color:var(--soft);opacity:.65}
 @media(max-width:700px){.walk{grid-template-columns:1fr}.steps{display:flex;overflow-x:auto;gap:4px;padding-bottom:4px}.steps button{white-space:nowrap}.part,.step{padding:15px}.actions button{flex:1 1 45%}}
 @media print{:root{--bg:#fff;--panel:#fff;--raise:#fff;--text:#111;--soft:#444;--gold:#111;--line:#aaa;--p1:#7a5410;--p2:#14665a;--p3:#96391b;--p4:#4f6414;--p5:#57409a;--p6:#93305c}
@@ -753,6 +761,39 @@ const p=(...x)=>h("p",{},...x);
 const H=t=>h("h3",{},t);
 const A=(t,u)=>h("a",{href:u,...(u.startsWith("http")?{target:"_blank",rel:"noopener"}:{})},t);
 const MM=()=>p(A("Open Munda Manager","https://www.mundamanager.com/")," to update the roster.");
+function advancementStep(){
+ const ranks=[
+  ["Rookie","1–3","4–6","7–9","10–12"],
+  ["Gang Member","13–18","19–24","25–30","31–36"],
+  ["Gang Exemplar","37–48","49–60","61–72","73–84"],
+  ["Gang Hero","85–96","97–108","109–120","121–132"],
+  ["Gang Legend","133–156","157–180","181–204","205–228"],
+  ["Legend of the Underhive","229+"]
+ ];
+ const table=(title,labels,rows)=>h("table",{class:"xp-table"},
+  h("caption",{},title),h("thead",{},h("tr",{},labels.map(label=>h("th",{scope:"col"},label)))),
+  h("tbody",{},rows));
+ const rows=RULES.advance.map(([lo,hi,x,c])=>h("tr",{},
+  h("th",{scope:"row"},lo===hi?String(lo):lo+"–"+hi),h("td",{},x),h("td",{},"+"+c+" cr")));
+ const roll=roller("Roll advancement (2D6)",()=>{
+  const a=die(6),b=die(6),total=a+b;
+  rows.forEach((row,i)=>{
+   const [lo,hi]=RULES.advance[i];
+   row.className=total<lo?"no":total<=hi?"xp-hit":"";
+  });
+  return [total,"Rolled "+a+" and "+b+". Choose the highlighted result or any lower result."];
+ });
+ return [
+  p("Roll once for each XP rank gained this cycle. Choose your result or any lower one. If characteristic limits rule out every option, choose from the full table."),
+  roll,
+  table("Advancements",["2D6","Advancement","Value"],rows),
+  p("Add the listed credits to the model’s value."),
+  table("Model ranks by XP",["Title","XP ranges"],ranks.map(([title,...bands])=>h("tr",{},
+   h("th",{scope:"row"},title),h("td",{},h("div",{class:"xp-bands"},bands.map(b=>h("span",{},b))))))),
+  p("Each XP range is a separate rank, even when the title stays the same. Moving from 6 to 13 XP earns three rolls. Starting XP grants no rolls."),
+  h("p",{class:"soft"},"Core Rulebook · pp. 90–91"),MM()
+ ];
+}
 function roller(label,fn,...before){const out=h("div",{class:"out",role:"status"});return h("div",{class:"roll"},before,h("button",{onclick:()=>{const[r,...b]=fn();out.replaceChildren(h("span",{class:"die"},String(r)),h("div",{},b))}},label),out)}
 function field(k,label,type="number",attrs={}){const i=h("input",{type,...attrs,oninput:()=>{P.f[k]=i.value;saveP();sync()}});i.value=P.f[k]??(type==="number"?"0":"");return h("label",{},label,i)}
 let sync=()=>{};
@@ -766,7 +807,7 @@ const PARTS=[{t:"After every battle",pg:"86–87",s:[
  ["Post-cycle actions",()=>{const boost=h("select",{},[0,1,2,3,4,5].map(n=>h("option",{value:n},n?`+${n} (${n*50} credits)`:"None")));
   return[p("Each model can take one action, in any order you like. Models in Recovery or with a Critical Injury or Critical Damage can't act."),H("Leaders and Champions"),ul("Medical Escort: take a Critically Injured fighter to the Doc for 30 credits. If nobody pays, they die.","Fit Bionics: pay 50 credits for each Lasting Injury removed from another fighter. Critical Injuries don't qualify. That fighter can't act, and can't also get a Medical Escort.","Develop Tactics: add a new gang tactic to your roster.","Visit Trading Post: lets the gang buy there in Update Roster."),H("Everyone else"),ul("Train: any model gains 2 XP.",`Work Territory: Leaders, Champions, Gangers and Prospects earn ${RULES.workPay} credits each, up to ${RULES.maxWorkers} fighters.`,"Visit Chop Shop: a vehicle removes Lasting Damage, including Critical Damage, for 50 credits each."),H("Medical Escort roll"),p("Resolve this, bionics and the chop shop at the start of Update Roster."),roller("Roll Medical Escort (D6)",()=>{const r=die(6),t=r+(+boost.value);const b=+boost.value?` (rolled ${r}, +${boost.value})`:"";if(t===1)return[t,"Complications. The fighter dies."];if(t<4){const q=die(6);return[t,`Stabilised${b}. Second die is ${q}: apply Lasting Injury result 5${q} from the rulebook.`]}return[t,`Full recovery${b}. The fighter goes into Recovery with no lasting effect.`]},h("label",{style:"margin-bottom:12px"},"Better supplies, paid before rolling",boost))]}],
  ["Collect income",()=>{const out=h("p",{role:"status"});sync=()=>{const r=num("rep"),w=num("work",RULES.maxWorkers);out.replaceChildren(h("strong",{},`Add ${r*RULES.repPay+w*RULES.workPay} credits to the Stash`),`: ${r*RULES.repPay} from Reputation and ${w*RULES.workPay} from working territory. Add territory Boons on top.`)};sync();return[p(`Collect the Boons from every territory you control, plus ${RULES.repPay} credits for each point of Reputation.`),h("div",{class:"roll"},h("div",{class:"setup"},field("rep","Reputation","number",{min:"1"}),field("work","Fighters who worked territory","number",{min:"0",max:String(RULES.maxWorkers)})),out)]}],
- ["Advance models",()=>[p("Roll 2D6 for each rank a model gained from XP this cycle. You can take the result rolled or any lower one. If every option would break a characteristic maximum, choose from the whole table."),roller("Roll advancement (2D6)",()=>{const a=die(6),b=die(6),t=a+b;return[t,`Rolled ${a} and ${b}. Choose any result that isn't faded.`,h("table",{},h("tr",{},h("th",{},"2D6"),h("th",{},"Advancement"),h("th",{},"Value")),RULES.advance.map(([lo,hi,x,c])=>h("tr",{class:lo<=t?"":"no"},h("td",{},lo===hi?String(lo):lo+"–"+hi),h("td",{},x),h("td",{},"+"+c+" cr"))))]}),p("Raise the model's credits value by the amount shown."),MM()]],
+ ["Advance models",advancementStep],
  ["Visit the Trading Post",()=>{const out=h("p",{role:"status"});sync=()=>out.replaceChildren(h("strong",{},`${num("lead")*2+num("champ")} Trade Points`)," to spend this cycle. Unspent points are lost.");sync();return[p("Recruit models, and buy or sell equipment."),ul("Your own Equipment List is always open. The Trading Post needs at least one fighter who took the Visit Trading Post action.","Trading Post items cost credits and Trade Points.","Exclusive items must be on the model's own Equipment List.","Stash items sell for half their value, rounded up, with a minimum of 5 credits."),h("div",{class:"roll"},h("div",{class:"setup"},field("lead","Leaders who visited","number",{min:"0"}),field("champ","Champions who visited","number",{min:"0"})),out)]}],
  ["Share out equipment",()=>[p("Move weapons and wargear between your models and the Stash."),ul("Exclusive items can only go to models whose own Equipment List includes them.","A model with more than three weapons needs a Model Card for each equipment set."),MM()]],
  ["Final clean-up",()=>[p("Clear every Recovery box, then delete dead, destroyed and retired models."),MM(),p("That's the cycle finished.")]]]}];
