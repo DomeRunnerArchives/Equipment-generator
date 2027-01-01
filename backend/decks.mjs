@@ -145,3 +145,40 @@ async function deliver({q,hook,g,reason,cycle,correct,selected,remove,event}){
  await q('UPDATE tactic_discord_outbox SET status=?,discord_message_id=?,updated_at=CURRENT_TIMESTAMP WHERE event_id=?',status,mid,event).run();
  return status;
 }
+
+// Public history and authenticated starting draws. A unique predecessor makes
+// simultaneous draws and retries return the same stored result for each gang.
+export async function territories(req,env,{json,equalCode,randomIndex}){
+ try{
+  const db=env.TACTICS_DB;
+  if(!db)fail('Campaign storage unavailable',503);
+  const q=(sql,...args)=>args.length?db.prepare(sql).bind(...args):db.prepare(sql);
+  await q(`CREATE TABLE IF NOT EXISTS territory_rolls (
+   id INTEGER PRIMARY KEY AUTOINCREMENT, gang_id TEXT NOT NULL, gang TEXT NOT NULL,
+   pool TEXT NOT NULL, roll INTEGER NOT NULL, previous INTEGER NOT NULL DEFAULT 0,
+   created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(gang_id,previous))`).run();
+  const list=q('SELECT id,gang_id,gang,pool,roll,previous,created FROM territory_rolls ORDER BY id DESC');
+  if(req.method==='GET')return json({rolls:(await list.all()).results});
+  if(req.method!=='POST')fail('Use GET or POST',405);
+  const b=await req.json().catch(()=>null);
+  if(!env.CAMPAIGN_ACCESS_CODE||typeof b?.code!=='string'||b.code.length>256||!await equalCode(b.code,env.CAMPAIGN_ACCESS_CODE))fail('Invalid campaign code',401);
+  if(!Array.isArray(b.entries)||!b.entries.length||b.entries.length>32)fail('Choose 1 to 32 gangs');
+  const current=await gangs(),seen=new Set(),ids=[];
+  const rows=b.entries.map(x=>{
+   const matches=current.filter(g=>g.name.trim().toLowerCase()===String(x?.g||'').trim().toLowerCase());
+   if(matches.length!==1)fail('Use the exact campaign gang name from Munda Manager.');
+   const g=matches[0],pool=x.pool,prev=x.previous??0;
+   if(seen.has(g.id))fail('Choose each gang only once.');
+   seen.add(g.id);ids.push(g.id);
+   const house={E:'escher',O:'orlock',G:'goliath'};
+   if(pool!=='N'&&(!['E','O','G'].includes(pool)||!g.type.toLowerCase().includes(house[pool])))fail(g.name+' cannot use this House table.');
+   if(!Number.isSafeInteger(prev)||prev<0)fail('Invalid previous draw');
+   const d6=()=>randomIndex(6)+1,roll=pool==='N'?10*d6()+d6():d6();
+   return q(`INSERT INTO territory_rolls(gang_id,gang,pool,roll,previous)
+    SELECT ?,?,?,?,? WHERE ?=0 OR EXISTS(SELECT 1 FROM territory_rolls WHERE id=? AND gang_id=? AND pool=?)
+    ON CONFLICT(gang_id,previous) DO NOTHING`,g.id,g.name,pool,roll,prev,prev,prev,g.id,pool);
+  });
+  const rolls=(await db.batch([...rows,list])).at(-1).results;
+  return json({rolls,selected:ids.map(id=>rolls.find(r=>r.gang_id===id))});
+ }catch(e){return json({error:e.http?e.message:'Could not confirm the draw. Refresh the history before retrying.'},e.http||503)}
+}

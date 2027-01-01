@@ -1,4 +1,4 @@
-import {tactics,validateReport} from "./backend/decks.mjs";
+import {territories,tactics,validateReport} from "./backend/decks.mjs";
 // Sundered Steps — server-side loot roller, v5.
 // Configure DISCORD_WEBHOOK_URL and CAMPAIGN_ACCESS_CODE as encrypted Worker secrets.
 // Do not publish secrets in source code.
@@ -62,6 +62,7 @@ export default {async fetch(request,env){
   const url=new URL(request.url), requestOrigin=request.headers.get("Origin");
   if(requestOrigin&&requestOrigin!==origin)return json({error:"Origin not allowed"},403);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
+  if(url.pathname==="/territories")return territories(request,env,{json,equalCode,randomIndex});
   if(["/tactics","/tactics/health"].includes(url.pathname))return tactics(request,env,{json,webhookURL,equalCode,randomIndex});
   if(url.pathname==="/battle-report"||url.pathname==="/battle-report/health")return battleReport(request,env,url);
   const webhook=webhookURL(env.DISCORD_WEBHOOK_URL);
