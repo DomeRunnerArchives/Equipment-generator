@@ -30,19 +30,20 @@ details footer b{color:#e2bd76}
 .note{font-size:.91rem;color:#ddd6c3;background:#101a19ef;padding:12px}
 @media(max-width:520px){.filters button{font-size:.86rem}.actions span{flex-basis:100%}#results{padding:0 11px}.actions button{flex:1}.search select{max-width:38%}}
 @media print{.lookup,.actions,#jump,nav,.note,summary::after{display:none!important}#results{column-count:2;column-gap:20px;padding:0}details,details *{color:#111!important;font-size:10pt}summary,details footer{padding:4px 0;min-height:0}details p{line-height:1.25}header{padding:0}}
+.lookup [hidden],#results [hidden]{display:none!important}
 </style></head>
 <body><main>
 <header><h1>THE SUNDERED STEPS</h1><p>Quick Reference</p></header>
 <nav class="campaign-nav" aria-label="Campaign tools"><a href="./index.html">Standings</a><a href="./rules.html">Campaign Rulebook</a><a href="./gangs.html">Gangs</a><a href="./campaign-tools.html#scenario">Battle report</a><a href="./campaign-tools.html#post-battle">Post-battle walkthrough</a><a href="./loot.html">Random generators</a><a href="./reference.html" aria-current="page">Quick Reference</a></nav>
 <section class="lookup" aria-label="Find a rule">
 <div class="filters" role="group" aria-label="Rule type">
-<button data-type="all" aria-pressed="true">All (103)</button>
-<button data-type="trait" aria-pressed="false">Weapon traits (46)</button>
-<button data-type="skill" aria-pressed="false">Skills (57)</button>
+<button data-type="trait" aria-pressed="true">Weapon Traits (46)</button>
+<button data-type="skill" aria-pressed="false">All Skills (57)</button>
 </div>
-<div class="search"><input type="search" placeholder="Search names or effects" aria-label="Search names or effects" id="q" autocomplete="off" spellcheck="false"><select aria-label="Skill set" id="group"><option value="">All sets</option></select></div>
+<div class="search" id="trait-tools"><input type="search" placeholder="Search weapon traits" aria-label="Search weapon traits" id="trait-query" autocomplete="off" spellcheck="false"></div>
+<div class="search" id="skill-tools" hidden><input type="search" placeholder="Search skills" aria-label="Search skills" id="skill-query" autocomplete="off" spellcheck="false"><select aria-label="Skill set" id="group"><option value="">All sets</option></select></div>
 </section>
-<div class="actions"><span id="count" role="status"></span><button id="expand">Expand all</button><button id="reset">Reset</button><button id="print">Print</button></div>
+<div class="actions"><span id="count" role="status"></span><button id="expand">Expand all</button><button id="reset">Reset</button><button id="print">Print results</button></div>
 <div id="jump" aria-label="Jump to letter"></div>
 <section id="results" class="panel" aria-label="Rule definitions">
 <details id="skill-acrobatic" data-set="Finesse" data-alias=""><summary><span>Acrobatic</span><small>Finesse · D6 1</small></summary><p>While Active, move through enemy fighters but obey the 1″ rule at the end. Cross obstacles or barricades up to 2″ high without slowing down.</p><footer><b>Fighter only</b><span>Escher Journal p. 43</span></footer></details>
@@ -156,8 +157,8 @@ details footer b{color:#e2bd76}
 <script>
 const $=id=>document.getElementById(id), buttons=[...document.querySelectorAll('[data-type]')], rows=[...document.querySelectorAll('#results details')];
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
-const q=$('q'), group=$('group');
-let type='all',visible=[],printState=[];
+const group=$('group');
+let type='trait',visible=[],printState=[];
 for(const name of [...new Set(rows.map(r=>r.dataset.set).filter(Boolean))].sort())group.add(new Option(name,name));
 for(const row of rows){
  row.key=norm(row.querySelector('span').textContent+' '+row.dataset.alias);
@@ -165,38 +166,40 @@ for(const row of rows){
  row.addEventListener('toggle',toggleLabel);
 }
 function toggleLabel(){$('expand').textContent=visible.length&&visible.every(r=>r.open)?'Collapse all':'Expand all'}
-function render(){
+function render(keepOpen=false){
+ const q=$(type+"-query"),set=type==="skill"?group.value:"";
+ $("trait-tools").hidden=type!=="trait";$("skill-tools").hidden=type!=="skill";
  const term=norm(q.value.replace(/\s*[(]?\d[+][)]?\s*$/,'')),letters=new Map();
  visible=[];
  buttons.forEach(b=>b.setAttribute('aria-pressed',String(type===b.dataset.type)));
  group.disabled=type==='trait';
  for(const row of rows){
  const kind=row.dataset.set?'skill':'trait';
- row.hidden=(type!=='all'&&type!==kind)||(!!group.value&&group.value!==row.dataset.set)||!row.searchText.includes(term);
+ row.hidden=type!==kind||(!!set&&set!==row.dataset.set)||!row.searchText.includes(term);
  if(row.hidden)continue;
  visible.push(row);
  const letter=row.querySelector('span').textContent[0];
  if(!letters.has(letter))letters.set(letter,row);
- row.open=!!term&&row.key.includes(term);
+ if(!keepOpen)row.open=!!term&&row.key.includes(term);
  }
  if(visible.length===1)visible[0].open=true;
- $('count').textContent=visible.length+(visible.length===1?' entry':' entries')+(group.value?' · '+group.value:'');
+ $('count').textContent=visible.length+(visible.length===1?' entry':' entries')+(set?' · '+set:'');
  $('empty').hidden=!!visible.length;
  $('results').hidden=!visible.length;
  $('print').disabled=$('expand').disabled=!visible.length;
  $('jump').replaceChildren();
- if(visible.length>12)for(const [letter,row] of letters){
+ if(visible.length>0)for(const [letter,row] of letters){
  const a=document.createElement('a');a.href='#'+row.id;a.textContent=letter;
  a.onclick=e=>{e.preventDefault();row.scrollIntoView();row.querySelector('summary').focus({preventScroll:true})};
  $('jump').append(a)
  }
  toggleLabel();
 }
-function update(){render();if(document.querySelector('.lookup').getBoundingClientRect().top<=1)$('count').scrollIntoView({block:'start'})}
-buttons.forEach(b=>b.onclick=()=>{type=b.dataset.type;group.value='';update()});
-group.onchange=()=>{type=group.value?'skill':'all';update()};
-q.oninput=update;
-$('reset').onclick=()=>{type='all';q.value=group.value='';update()};
+function update(keepOpen=false){render(keepOpen);if(document.querySelector('.lookup').getBoundingClientRect().top<=1)$('count').scrollIntoView({block:'start'})}
+buttons.forEach(b=>b.onclick=()=>{type=b.dataset.type;update(true)});
+group.onchange=()=>update();
+for(const kind of ['trait','skill'])$(kind+'-query').oninput=()=>update();
+$('reset').onclick=()=>{$(type+'-query').value='';if(type==='skill')group.value='';update()};
 $('expand').onclick=()=>{const open=visible.some(r=>!r.open);visible.forEach(r=>r.open=open);toggleLabel()};
 $('print').onclick=()=>window.print();
 window.addEventListener('beforeprint',()=>{printState=visible.filter(r=>!r.open);visible.forEach(r=>r.open=true)});
