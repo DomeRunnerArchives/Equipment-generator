@@ -157,13 +157,16 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
 <div id="viewT" hidden>
  <h2>Territory generators</h2>
  <p class="soft">Every gang starts with a Settlement and one independently generated territory. Choose the General D66 table or an eligible House D6 table before rolling. Starting draws never remove a territory from the 32 campaign territories. Duplicate territory types are allowed; each has a unique ID.</p>
- <p class="soft noprint">The draw is saved on this device, not in Munda Manager. Share the link with the campaign and update official ownership in Munda Manager.</p>
+ <p class="soft noprint">Rolls are public and saved for the campaign. Enter the campaign code to draw. A repeat draw returns the saved result. Record official ownership in Munda Manager.</p>
+ <p><a href="#sharedRolls" id="jumpRolls">View shared territory results ↓</a></p>
+ <label class="noprint">Campaign code for all territory rollers<input id="territoryCode" type="password" autocomplete="off" maxlength="256"></label>
  <section id="tSetup" class="noprint">
   <h2>Starting territory generator</h2>
   <p class="soft">Import or enter names, then choose each gang's starting table. Each gang receives a Settlement plus one starting territory. Gangs already in the register are not rolled again.</p>
   <label>Gangs taking part, one per line<textarea id="tNames" rows="6"></textarea></label>
   <p class="row"><button id="tFill">Fill in from Munda Manager</button><button id="tChoices">Choose starting tables</button></p>
   <div id="tPools" class="setup"></div>
+  <p class="msg" role="status" id="drawNotice"></p>
   <button class="main" id="tGo">Draw starting territories</button>
  </section>
  <section class="noprint">
@@ -173,15 +176,20 @@ body.embedded header,body.embedded nav,body.embedded main>p.soft{display:none}
   <p class="soft">The six outcomes per House use the published Journal tables (pp. 44–45). Basic income is available to any controlling gang; only the matching House and its variants receive the House-controlled benefit. Battlefield effects apply as described when that territory is at stake.</p>
  </section>
  <div id="tOut" hidden>
-  <h2 style="margin-top:28px">Territory register</h2>
+  <h2 style="margin-top:28px">Local territory register</h2><p class="soft">Edits, Undo and Clear affect this device only. Re-rolls are public and keep the previous roll in the history.</p>
   <p class="row actions noprint"><button id="tCopy">Copy for Discord</button><button id="tLink">Copy link</button><button id="tPrint">Print or save as PDF</button><button id="tSave">Save shared draw</button><button id="tUndo">Undo</button><button id="tClear">Clear and start again</button></p>
   <p id="tCounts" class="soft" role="status"></p><h3 id="heldTitle">Settlements and gang holdings</h3><div class="held" id="held"></div>
   <form class="setup noprint" id="tLate"><label>Add a late gang<input id="tLateName" maxlength="60" placeholder="Gang name" list="gangL"></label><label>Starting table<select id="tLatePool"><option value="N">General (D66)</option><option value="E">House Escher</option><option value="O">House Orlock</option><option value="G">House Goliath</option></select></label><button style="align-self:end">Add and draw</button></form>
-  <h2 style="margin-top:28px">Territory ownership</h2>
+  <details><summary>Local territory ownership · expand to edit</summary>
   <p class="soft">The 32 campaign territories and all separately generated starting territories are tracked here. Change the owner after each approved battle. Settlements cannot be staked; other territories may be contested when campaign rules allow.</p>
-  <div class="scroll"><table id="owners"></table></div>
+  <div class="scroll"><table id="owners"></table></div></details>
  </div>
  <p class="msg noprint" id="tMsg" role="status"></p>
+ <section><h2>Campaign holdings</h2><p id="recordedInfo" class="soft"></p><ul id="recordedHoldings"></ul></section>
+ <section id="sharedRolls"><h2>Shared territory results</h2>
+ <p class="soft">Everyone sees the same roll history. Updates every 20 seconds. Each gang also starts with a Settlement.</p>
+ <button id="refreshRolls" class="noprint">Refresh results</button>
+ <p id="rollStatus" role="status">Loading shared rolls…</p><div class="held" id="rollRows"></div></section>
 </div>
 
 <datalist id="gangL"></datalist><datalist id="terrL"></datalist>
@@ -599,7 +607,7 @@ $("publishReport").onclick=async()=>{
 
 /* ---------- Territory draw ---------- */
 let prevT=null,sharedDraw=false,knownHouses=new Map(),poolChoices=new Map();
-const clone=x=>JSON.parse(JSON.stringify(x)),free=()=>nums.filter(n=>!T.own[n-1]),tsay=t=>{$("tMsg").textContent=t};
+const clone=x=>JSON.parse(JSON.stringify(x)),free=()=>nums.filter(n=>!T.own[n-1]),tsay=t=>{$("drawNotice").textContent=$("tMsg").textContent=t};
 // Preserve old &h= links, but use &x= for independent starting territory records.
 const encT=()=>"d="+T.own.map(x=>x.toString(36)).join("")+(T.extra.length?"&x="+T.extra.map(x=>x.key+":"+x.owner+":"+x.founder).join(","):"")+"&n="+T.gangs.map(encodeURIComponent).join(",");
 function decT(hash){try{
@@ -613,31 +621,95 @@ function decT(hash){try{
 function notifyChange(){if(EMBED&&window.parent!==window)window.parent.postMessage({type:"ss-territory-change"},location.origin)}
 function saveDraw(){store("ss-territories-v1",drawn()?encT():"");sharedDraw=false;if(/^#d=/.test(location.hash))history.replaceState(null,"","#territories");notifyChange()}
 function change(fn){const before=clone(T);if(fn()===false){T=before;return}prevT=before;saveDraw();showT()}
-function takeStarting(g,pool){const roll=pool==="N"?die(6)*10+die(6):die(6),used=new Set(T.extra.map(x=>x.key));let i=1;while(used.has(pool+roll+"-"+i))i++;const key=pool+roll+"-"+i;T.extra.push({key,owner:g,founder:g});return key}
+function takeStarting(g,pool,roll){const used=new Set(T.extra.map(x=>x.key));let i=1;while(used.has(pool+roll+"-"+i))i++;const key=pool+roll+"-"+i;T.extra.push({key,owner:g,founder:g});return key}
 const namesPending=()=>[...new Set($("tNames").value.split("\n").map(x=>x.trim().slice(0,60)).filter(Boolean))].filter(g=>!T.gangs.includes(g));
 function namePool(g){const k=knownHouses.get(g);return k?[["N","General (D66)"],[k,HOUSES[k].name+" (D6)"]]:knownHouses.has(g)?[["N","General (D66)"]]:[["N","General (D66)"],...Object.entries(HOUSES).map(([k,x])=>[k,x.name+" (D6)"])]}
 function renderChoices(){
  const pending=namesPending();$("tPools").replaceChildren(...pending.map(g=>{const choices=namePool(g);if(!choices.some(([v])=>v===poolChoices.get(g)))poolChoices.set(g,"N");const sel=h("select",{"aria-label":"Starting table for "+g,onchange:()=>poolChoices.set(g,sel.value)},choices.map(([v,n])=>h("option",{value:v},n)));sel.value=poolChoices.get(g)||"N";return h("label",{},g,sel)}));
 }
-function startingAssignments(entries){
+const historyURL="https://equipment-generator.domerunnerarchives.workers.dev/territories";
+let historyRows=[],writingDraw=false,historySeq=0;
+const rollKey=r=>r.pool+r.roll+"-1";
+const gangKey=s=>s.trim().toLowerCase();
+function paintHistory(rows){
+ historyRows=rows;
+ const seen=new Set();
+ $("rollStatus").textContent=rows.length?rows.length+" recorded · newest first":"No shared rolls yet.";
+ $("rollRows").replaceChildren(...rows.map(r=>{
+  const k=rollKey(r),old=seen.has(r.gang_id);seen.add(r.gang_id);
+  return h("section",{},h("span",{class:"kind"},old?"Earlier roll":r.previous?"Re-roll":"Starting draw"),
+    h("h3",{},r.gang),h("strong",{},territoryTitle(k)),
+    h("p",{class:"soft"},sourceTitle(k)+" · "+rollTitle(k)),
+    h("small",{},"#"+r.id+" · "+new Date(r.created.replace(" ","T")+"Z").toLocaleString()));
+ }));
+}
+async function refreshHistory(){
+ if(writingDraw)return;
+ const seq=++historySeq;
+ try{
+  const res=await fetch(historyURL,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+  const data=await res.json();
+  if(!res.ok||!Array.isArray(data.rolls))throw Error();
+  if(seq===historySeq)paintHistory(data.rolls);
+ }catch{if(seq===historySeq)$("rollStatus").textContent="History unavailable. Displayed results may be out of date. Please refresh."}
+}
+async function drawShared(entries){
+ if(writingDraw)return;
+ const code=$("territoryCode").value.trim();
+ if(!code){tsay("Enter the campaign code to roll.");$("territoryCode").focus();return}
+ writingDraw=true;historySeq++;tsay("Checking the campaign and saving results…");
+ try{
+  const res=await fetch(historyURL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,entries}),signal:AbortSignal.timeout(25000)});
+  const data=await res.json();
+  if(!res.ok){tsay(data.error||"Check the history and retry.");return}
+  paintHistory(data.rolls);
+  if(!data.selected.every(Boolean))throw Error();
+  return data.selected;
+ }catch{tsay("Could not confirm the draw. Check shared results and retry. A retry will retrieve any saved draw.")}
+ finally{writingDraw=false}
+}
+async function showRecordedHoldings(){
+ try{
+  const rec=await SS.campaign(),gangs=SS.gangs(rec.data);
+  const assigned=gangs.flatMap(g=>SS.arr(g.territories).filter(t=>t.name!=="Settlement").map(t=>h("li",{},g.name+" — "+t.name)));
+  $("recordedHoldings").replaceChildren(...assigned);
+  $("recordedInfo").textContent=(rec.stale?"Saved copy · ":"")+(assigned.length?"Current non-Settlement holdings from Munda Manager. These are assignments, not dice rolls.":"No additional territories assigned in Munda Manager.");
+  knownHouses=new Map(gangs.map(g=>[g.name,Object.entries(HOUSES).find(([k,v])=>g.type.toLowerCase().includes(v.faction.toLowerCase()))?.[0]||null]));
+  $("gangL").replaceChildren(...gangs.map(g=>h("option",{value:g.name})));
+  renderChoices();
+ }catch{$("recordedInfo").textContent="Munda Manager assignments unavailable."}
+}
+async function startingAssignments(entries){
  if(!entries.length)return tsay("Add at least one new gang first.");
- if(T.gangs.length+entries.length>32)return tsay("The register supports up to 32 gangs.");
- for(const x of entries){if(T.gangs.includes(x.g)||!namePool(x.g).some(([v])=>v===x.pool))return tsay(x.g+" is already registered or is not eligible for that House table.")}
- change(()=>{for(const x of entries){T.gangs.push(x.g);const owner=T.gangs.length;const result=takeStarting(owner,x.pool);x.result=result}tsay(entries.length===1?entries[0].g+" drew "+tname(entries[0].result)+".":"Drawn "+entries.length+" starting territories. "+free().length+" of the 32 campaign territories remain unclaimed.")});
+ if(T.gangs.length+entries.length>32)return tsay("The local register supports up to 32 gangs.");
+ if(entries.some(x=>T.gangs.some(g=>gangKey(g)===gangKey(x.g))))return tsay("Gang already in the local register. See shared results below.");
+ const results=await drawShared(entries);
+ if(!results)return;
+ change(()=>{entries.forEach((x,i)=>{
+  const r=results[i];T.gangs.push(r.gang);
+  x.result=takeStarting(T.gangs.length,r.pool,r.roll);
+ });tsay(results.map(r=>r.gang+" · "+territoryTitle(rollKey(r))+" ("+rollTitle(rollKey(r))+")").join(" / ")+" · Saved campaign results. Existing draws are reused.")});
  return true;
 }
 function renderHouseRollers(){
  $("houseRollers").replaceChildren(...Object.entries(HOUSES).map(([code,house])=>{
   const inp=h("input",{maxlength:"60",placeholder:"Eligible gang name",list:"gangL","aria-label":house.name+" gang name"});
   const out=h("div",{class:"house-result",role:"status"},h("p",{class:"soft"},"Roll D6 once for this gang's starting territory."));
-  const roll=()=>{const g=inp.value.trim();if(!g){out.textContent="Enter an eligible gang name.";return}const e={g,pool:code};if(startingAssignments([e])){const x=houseInfo(e.result);out.replaceChildren(h("h4",{},"D6 "+x.roll+" — "+x.name),h("p",{class:"soft"},g+" · "+e.result),houseDetail(e.result));inp.value=""}else out.textContent=$("tMsg").textContent};
+  const roll=async()=>{const g=inp.value.trim();if(!g){out.textContent="Enter an eligible gang name.";return}const e={g,pool:code};if(await startingAssignments([e])){if(e.result[0]!==code){out.textContent=$("tMsg").textContent;return}const x=houseInfo(e.result);out.replaceChildren(h("h4",{},"D6 "+x.roll+" — "+x.name),h("p",{class:"soft"},g+" · "+e.result),houseDetail(e.result));inp.value=""}else out.textContent=$("tMsg").textContent};
   return h("section",{class:"house-roller","data-house":code},h("h3",{},house.name),h("label",{},"Gang name",inp),h("button",{class:"main",onclick:roll},"Roll starting territory"),out,h("details",{},h("summary",{},"D6 outcomes & rules"),h("ol",{},house.territories.map((t,i)=>h("li",{},h("details",{},h("summary",{},t.name),houseDetail(code+(i+1)+"-1")))))));
  }));
 }
-function reroll(k,g){change(()=>{
- const i=T.extra.findIndex(t=>t.key===k&&t.owner===g&&t.founder===g);if(i<0)return false;
- const pool=k[0];T.extra.splice(i,1);const next=takeStarting(g,pool);tsay(T.gangs[g-1]+" re-rolled "+tname(k)+" into "+tname(next)+". The campaign pool is unchanged.")
-})}
+async function reroll(k,g){
+ const name=T.gangs[g-1],prior=historyRows.find(r=>gangKey(r.gang)===gangKey(name));
+ if(!prior||prior.pool!==k[0]||prior.roll!==Number(k.slice(1).split("-")[0]))return tsay("This local entry does not match the latest shared result. Check the history below.");
+ if(!confirm("Publish a re-roll for "+name+"? The old result will remain visible."))return;
+ const result=await drawShared([{g:name,pool:k[0],previous:prior.id}]);
+ if(!result)return;
+ change(()=>{
+  const i=T.extra.findIndex(t=>t.key===k&&t.owner===g&&t.founder===g);if(i<0||T.gangs[g-1]!==name)return false;
+  T.extra.splice(i,1);const next=takeStarting(g,result[0].pool,result[0].roll);tsay(name+" · "+tname(next)+" · See shared history below.");
+ });
+}
 function showT(){
  $("tSetup").hidden=false;$("tOut").hidden=false;$("tUndo").disabled=!prevT;$("tSave").hidden=!sharedDraw;$("tClear").disabled=!drawn();
  $("gangL").replaceChildren(...[...new Set([...T.gangs,...knownHouses.keys()])].map(g=>h("option",{value:g})));terrSelect();renderChoices();
@@ -660,8 +732,8 @@ function showT(){
 }
 $("tChoices").onclick=renderChoices;$("tNames").oninput=renderChoices;
 $("tGo").onclick=()=>{const pending=namesPending();startingAssignments(pending.map(g=>({g,pool:poolChoices.get(g)||"N"})))};
-$("tFill").onclick=async()=>{if(!window.SS)return tsay("Gang names load only on the campaign website. Type them in here.");$("tFill").disabled=true;tsay("Loading gangs…");try{const r=await SS.campaign(true),g=SS.arr(r.data.members).flatMap(m=>{const a=SS.arr(m.gangs).map(x=>({name:x.name||x.gang_name,type:x.type||""})).filter(x=>x.name),u=m.user_info?.username;return a.length?a:u?[{name:u+" (no gang yet)",type:""}]:[]});knownHouses=new Map(g.map(x=>[x.name, Object.entries(HOUSES).find(([k,v])=>x.type.toLowerCase().includes(v.name.toLowerCase()))?.[0]||null]));$("tNames").value=g.map(x=>x.name).join("\n");showT();tsay("Loaded "+g.length+" from Munda Manager"+(r.stale?" (saved copy)":"")+". Delete anyone who isn't playing; choose an eligible starting table.")}catch{tsay("Couldn't reach Munda Manager. Type the names in or try again.")}finally{$("tFill").disabled=false}};
-$("tLate").onsubmit=e=>{e.preventDefault();const g=$("tLateName").value.trim();if(!g)return tsay("Type the gang's name first.");if(startingAssignments([{g,pool:$("tLatePool").value}]))$("tLateName").value=""};
+$("tFill").onclick=async()=>{if(!window.SS)return tsay("Gang names load only on the campaign website. Type them in here.");$("tFill").disabled=true;tsay("Loading gangs…");try{const r=await SS.campaign(true),g=SS.arr(r.data.members).flatMap(m=>{const a=SS.arr(m.gangs).map(x=>({name:x.name||x.gang_name,type:x.type||""})).filter(x=>x.name),u=m.user_info?.username;return a});knownHouses=new Map(g.map(x=>[x.name, Object.entries(HOUSES).find(([k,v])=>x.type.toLowerCase().includes(v.name.toLowerCase()))?.[0]||null]));$("tNames").value=g.map(x=>x.name).join("\n");showT();tsay("Loaded "+g.length+" from Munda Manager"+(r.stale?" (saved copy)":"")+". Delete anyone who isn't playing; choose an eligible starting table.")}catch{tsay("Couldn't reach Munda Manager. Type the names in or try again.")}finally{$("tFill").disabled=false}};
+$("tLate").onsubmit=async e=>{e.preventDefault();const g=$("tLateName").value.trim();if(!g)return tsay("Type the gang's name first.");if(await startingAssignments([{g,pool:$("tLatePool").value}]))$("tLateName").value=""};
 $("tUndo").onclick=()=>{if(!prevT)return;T=prevT;prevT=null;saveDraw();showT();tsay("Undone.")};
 let clearArm=0;
 $("tClear").onclick=()=>{if(!drawn())return;if(!clearArm){$("tClear").textContent="Confirm clear";tsay("Clear the territory register on this device? Click Confirm clear to proceed. You can Undo once.");clearArm=setTimeout(()=>{clearArm=0;$("tClear").textContent="Clear and start again"},8000);return}clearTimeout(clearArm);clearArm=0;$("tClear").textContent="Clear and start again";$("tNames").value=T.gangs.join("\n");change(()=>{T=emptyT();tsay("")});$("tMsg").replaceChildren("Draw cleared. ",h("button",{onclick:()=>$("tUndo").onclick()},"Undo"))};
@@ -758,6 +830,13 @@ $("navS").onclick=()=>{view("s");history.replaceState(null,"","#scenario")};$("n
 function route(){const t=decT(location.hash);if(EMBED){if(t){T=t;prevT=null;sharedDraw=true;showT();tsay("This draw came from a shared link. Save it on this device to use all its territories in Battle Reports.")}view("t");return}if(t||location.hash==="#territories"){location.replace("./loot.html"+location.hash);return}const sc=decode(location.hash);if(sc&&!brBusy)open(sc);if(location.hash==="#post-battle-injuries"){view("p");setInjuryMode()}else if(location.hash==="#post-battle"){view("p");walk()}else view("s")}
 const oldT=decT("#"+(load("ss-territories-v1")||""));if(oldT)T=oldT;
 showT();renderHouseRollers();
+if(EMBED){
+ $("jumpRolls").onclick=e=>{e.preventDefault();$("sharedRolls").scrollIntoView()};
+ $("refreshRolls").onclick=()=>{refreshHistory();showRecordedHoldings()};
+ refreshHistory();showRecordedHoldings();
+ setInterval(()=>{if(!document.hidden)refreshHistory()},20000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshHistory()});
+}
 if(!EMBED){drawNames();walk();const old=decode("#"+(load("ss-scenario-v2")||load("ss-scenario-v1")||""));if(old)open(old)}
 route();addEventListener("hashchange",route);
 addEventListener("storage",e=>{if(e.key==="ss-territories-v1"&&!EMBED){T=decT("#"+(load("ss-territories-v1")||""))||emptyT();terrSelect()}});
